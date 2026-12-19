@@ -497,19 +497,63 @@ enum PowerAttribution {
     }
 
     /// Only a device alone on its port can be credited with the reading —
-    /// anything behind a hub shares one rail that cannot be split.
+    /// anything behind a hub shares one rail that cannot be split, and a dual-
+    /// tier USB 3 hub enumerates as two separate root devices on the same
+    /// controller.
     static func apply(to devices: inout [DeviceNode], ports: [PortInfo], map: [Int: Int]) {
+        var countsByPort: [Int: Int] = [:]
+        for device in devices {
+            if let controller = device.controller, let number = map[controller] {
+                countsByPort[number, default: 0] += device.flattenedCount
+            }
+        }
         for index in devices.indices {
             devices[index].measuredWatts = nil
             guard devices[index].flattenedCount == 1,
                   let controller = devices[index].controller,
                   let number = map[controller],
+                  countsByPort[number] == 1,
                   // USB-C only: MagSafe reuses port number 1 and has no data.
                   let port = ports.first(where: { $0.kind == .usbC && $0.number == number }),
                   let watts = port.outputWatts, watts > 0.05
             else { continue }
             devices[index].measuredWatts = watts
         }
+    }
+
+    /// Port numbers of connected USB-C ports currently carrying USB or
+    /// Thunderbolt data — the set `learnedMapping` considers, and the check
+    /// `DeviceModel` compares before and after a scan to detect mid-scan
+    /// hotplugs.
+    static func usbDataPortNumbers(in ports: [PortInfo]) -> Set<Int> {
+        Set(ports.compactMap { port in
+            guard port.kind == .usbC, port.isConnected, let number = port.number,
+                  port.transportsActive.contains(where: { $0 == "USB2" || $0 == "USB3" || $0 == "CIO" })
+            else { return nil }
+            return number
+        })
+    }
+
+    /// Re-learns controller -> port numbering when exactly one USB controller
+    /// is active and exactly one USB-C port is carrying USB/Thunderbolt data.
+    ///
+    /// Matched on active USB/CIO transports rather than `outputWatts != nil`:
+    /// a powered dock charging the Mac carries USB devices with no output VBUS,
+    /// while a power-only accessory draws VBUS with no USB controller. Evicts
+    /// any stale controller already mapped to `number` so two controllers never
+    /// collapse onto the same port.
+    static func learnedMapping(
+        from current: [Int: Int], devices: [DeviceNode], ports: [PortInfo]
+    ) -> [Int: Int]? {
+        let controllers = Set(devices.compactMap(\.controller))
+        let usbPorts = usbDataPortNumbers(in: ports)
+        guard controllers.count == 1, usbPorts.count == 1,
+              let controller = controllers.first, let number = usbPorts.first
+        else { return nil }
+
+        var updated = current.filter { $0.value != number }
+        updated[controller] = number
+        return updated == current ? nil : updated
     }
 
     /// Names what took a device's SuperSpeed link, where the port it arrived

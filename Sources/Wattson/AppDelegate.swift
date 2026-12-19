@@ -73,11 +73,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // The debug capture command must genuinely disappear until the user
         // turns it on in Settings, including from the app's normal menu.
+        // `@Published` emits in `willSet`, so pass the new value rather than
+        // reading `model.showDebugOptions`, which still holds the old one.
         model.$showDebugOptions
             .dropFirst()
-            .sink { [weak self] _ in
+            .sink { [weak self] show in
                 guard NSApp.mainMenu != nil else { return }
-                self?.installMainMenu()
+                self?.installMainMenu(showDebugOptions: show)
             }
             .store(in: &cancellables)
 
@@ -94,7 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// nothing uses the menu until something with a text field or a close box
     /// is on screen. Every way to Settings or Diagnostics passes through the
     /// panel or through this menu itself, so the panel opening first is enough.
-    private func installMainMenu() {
+    private func installMainMenu(showDebugOptions: Bool) {
         let main = NSMenu()
 
         let appMenu = NSMenu(title: "Wattson")
@@ -104,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: ""
         )
         appMenu.addItem(.separator())
-        if model.showDebugOptions {
+        if showDebugOptions {
             appMenu.addItem(withTitle: "Capture Raw Hardware Data…", action: #selector(openDiagnostics), keyEquivalent: "")
         }
         appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
@@ -249,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         guard let button = statusItem.button else { return }
-        if NSApp.mainMenu == nil { installMainMenu() }
+        if NSApp.mainMenu == nil { installMainMenu(showDebugOptions: model.showDebugOptions) }
         model.refresh()
         model.isPresented = true
         panelState.availableHeight = availablePanelHeight(below: button)

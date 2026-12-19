@@ -12,6 +12,12 @@ final class ToastPresenter {
     private var panel: NSPanel?
     private var hosting: NSHostingView<ToastView>?
     private var dismissal: Task<Void, Never>?
+    /// Incremented on every `show` so an in-flight fade's completion handler
+    /// cannot order out and tear down a newer toast that reused the same panel.
+    private var generation = 0
+
+    /// Called once a toast finishes going away.
+    var onDismiss: (() -> Void)?
 
     /// A notice still waiting on its facts stays up longer: it would otherwise
     /// spend most of its life on screen saying it does not know yet.
@@ -21,13 +27,14 @@ final class ToastPresenter {
     /// beside — a narrower panel in the same corner reads as a lesser one.
     static let width: CGFloat = 344
 
-    /// True while a toast is on screen, so the caller can merge into it rather
-    /// than stacking a second one on top.
-    var isShowing: Bool { panel?.isVisible ?? false }
+    /// True while a toast is actively on screen (not already fading out), so
+    /// the caller can merge into it rather than stacking a second one on top.
+    var isShowing: Bool { showingID != nil && (panel?.isVisible ?? false) }
     /// Which notice that is, so an update can be told from a new arrival.
     private(set) var showingID: String?
 
     func show(_ notice: Notice) {
+        generation += 1
         showingID = notice.id
         let view = ToastView(content: notice) { [weak self] in self?.dismiss() }
         let panel = panel ?? makePanel()
@@ -46,6 +53,11 @@ final class ToastPresenter {
         let size = hosting.fittingSize
         panel.setContentSize(size)
         panel.setFrameOrigin(origin(for: size))
+        // Cancel any in-flight fade before bringing the panel back to full alpha.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            panel.animator().alphaValue = 1
+        }
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
@@ -59,19 +71,25 @@ final class ToastPresenter {
     }
 
     func dismiss() {
+        let current = generation
         dismissal?.cancel()
         dismissal = nil
         showingID = nil
         guard let panel, panel.isVisible else {
             release()
+            onDismiss?()
             return
         }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.2
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self, weak panel] in
-            panel?.orderOut(nil)
-            Task { @MainActor in self?.release() }
+            Task { @MainActor in
+                guard let self, self.generation == current else { return }
+                panel?.orderOut(nil)
+                self.release()
+                self.onDismiss?()
+            }
         }
     }
 

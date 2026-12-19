@@ -272,9 +272,10 @@ final class DeviceModel: ObservableObject {
     private var pendingDepartures: [DeviceNode] = []
     private var shownArrivals: [DeviceNode] = []
     private var shownDepartures: [DeviceNode] = []
-    /// The notice currently on screen, and the storage device it is still
-    /// waiting on the volume for.
+    /// The notice currently on screen, when it was posted, and the storage
+    /// device it is still waiting on the volume for.
     private var openNotice: Notice?
+    private var openNoticePostedAt: Date?
     private var awaitingVolume: DeviceNode?
     private var volumeWait: Task<Void, Never>?
 
@@ -346,6 +347,13 @@ final class DeviceModel: ObservableObject {
         }
 
         applyNoticeDelivery()
+        notices.onToastDismiss = { [weak self] in
+            guard let self, self.openNotice?.isPending != true else { return }
+            self.openNotice = nil
+            self.openNoticePostedAt = nil
+            self.shownArrivals = []
+            self.shownDepartures = []
+        }
         // The user can withdraw Notification Center's permission in System
         // Settings without the app hearing about it, so ask at every launch.
         notices.refreshAuthorization()
@@ -411,7 +419,7 @@ final class DeviceModel: ObservableObject {
             return SpeedFormat.humanRate(mbps)
 
         case .adapterRating:
-            guard let watts = power.adapterWatts else { return "No charger" }
+            guard power.externalConnected, let watts = power.adapterWatts else { return "No charger" }
             return String(format: "%.0f W", watts)
         }
     }
@@ -603,10 +611,19 @@ final class DeviceModel: ObservableObject {
         readPower()
         guard !isScanning else { return }
         isScanning = true
+        let usbPortsBefore = PowerAttribution.usbDataPortNumbers(in: ports)
         Task {
             let scan = await Task.detached(priority: .userInitiated) { Scanner.scan() }.value
             let before = self.presentDevices
+            self.ports = PortMonitor.read()
             self.result = scan
+            // Only learn when the scan and port snapshot agree across the scan
+            // window: comparing fresh ports against a previous device tree on
+            // the power timer (or across a mid-scan unplug) can map a departed
+            // controller onto a different port and evict its real entry.
+            if PowerAttribution.usbDataPortNumbers(in: self.ports) == usbPortsBefore {
+                self.learnControllerMapping()
+            }
             self.attributeMeasuredPower()
             self.noteChanges(from: before)
             self.readVolumes()
@@ -682,9 +699,18 @@ final class DeviceModel: ObservableObject {
     private func presentToast() {
         // Merging into a notice that is still up keeps its id, so the second
         // rescan of one plug-in updates the first notice rather than posting a
-        // second banner beside it.
+        // second banner beside it. Once that notice is gone, a later event
+        // starts fresh instead of re-announcing devices from earlier in the run.
         var id = "devices.\(Date().timeIntervalSince1970)"
+        let canMerge: Bool
         if let open = openNotice, open.category != .power {
+            canMerge = noticesInPanel
+                ? notices.isToastVisible
+                : (openNoticePostedAt.map { Date().timeIntervalSince($0) < 4 } ?? false)
+        } else {
+            canMerge = false
+        }
+        if canMerge, let open = openNotice {
             pendingArrivals = unique(shownArrivals + pendingArrivals)
             pendingDepartures = unique(shownDepartures + pendingDepartures)
             id = open.id
@@ -716,15 +742,11 @@ final class DeviceModel: ObservableObject {
         guard notice.isPending else { return }
         volumeWait = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 10_000_000_000)
-            guard !Task.isCancelled, let self, var open = self.openNotice,
+            guard !Task.isCancelled, let self, let open = self.openNotice,
                   open.id == notice.id, open.isPending
             else { return }
             self.awaitingVolume = nil
-            open.isPending = false
-            open.detail = open.detail?
-                .replacingOccurrences(of: " · reading volume…", with: "")
-                .nilIfEmpty
-            self.post(open)
+            self.post(open.finalizedPending())
         }
     }
 
@@ -744,7 +766,18 @@ final class DeviceModel: ObservableObject {
 
     /// One way in for every notice, so the open one is always known.
     private func post(_ notice: Notice) {
+        if let previous = openNotice, previous.id != notice.id, previous.isPending {
+            // Another notice is taking over before the previous one finished
+            // waiting; settle the old entry in Notification Center so it never
+            // sits in history reading "reading volume…" or "negotiating…".
+            notices.updateNotificationCenter(previous.finalizedPending())
+            if previous.id != NoticeBuilder.adapterNoticeID {
+                awaitingVolume = nil
+                volumeWait?.cancel()
+            }
+        }
         openNotice = notice
+        openNoticePostedAt = Date()
         notices.post(notice)
     }
 
@@ -819,29 +852,7 @@ final class DeviceModel: ObservableObject {
         power = PowerMonitor.read()
         ports = PortMonitor.read()
         ChargerMemory.record(power)
-
-        // Accessory draw is the sum of what the USB-C rails actually deliver,
-        // rather than every rail the SMC exposes.
-        let accessories = ports
-            .filter { $0.kind == .usbC }
-            .compactMap(\.outputWatts)
-            .reduce(0, +)
-        power.accessoryWatts = accessories > 0.05 ? accessories : nil
-
-        // Which port the charger is on, for the charger row.
-        let source = ports.first { $0.isConnected && $0.negotiated != nil }
-        power.sourcePortName = source?.name
-
-        // Rail voltage from the registry lags 10-30 s, so a charger swap could
-        // leave it reading 20 V on a 5 V source and inflate the derived amps.
-        // The negotiated contract is current, so trust it when the two disagree.
-        if let contract = source?.negotiated?.volts, contract > 1 {
-            let stale = power.inputVolts.map { abs($0 - contract) / contract > 0.25 } ?? true
-            if stale {
-                power.inputVolts = contract
-                power.inputAmps = power.inputWatts.map { $0 / contract }
-            }
-        }
+        PowerMonitor.apply(ports: ports, to: &power)
 
         // Port wattage moves every second, so re-attribute on each sample.
         attributeMeasuredPower()
@@ -1005,26 +1016,18 @@ final class DeviceModel: ObservableObject {
         }
     }
 
-    /// One occupied port and one active controller means the pairing is certain.
+    /// One USB-carrying port and one active controller means the pairing is certain.
     private func learnControllerMapping() {
-        let controllers = Set(result.devices.compactMap(\.controller))
-        let occupied = ports.filter {
-            $0.kind == .usbC && $0.isConnected && $0.number != nil && $0.outputWatts != nil
+        if let updated = PowerAttribution.learnedMapping(
+            from: controllerMap, devices: result.devices, ports: ports
+        ) {
+            controllerMap = updated
         }
-        guard controllers.count == 1, occupied.count == 1,
-              let controller = controllers.first, let number = occupied.first?.number,
-              controllerMap[controller] != number
-        else { return }
-
-        var map = controllerMap
-        map[controller] = number
-        controllerMap = map
     }
 
     /// A port's measured VBUS belongs to a device only when that device is the
     /// sole thing on the port; behind a hub the rail is shared and unsplittable.
     private func attributeMeasuredPower() {
-        learnControllerMapping()
         var devices = result.devices
         PowerAttribution.apply(to: &devices, ports: ports, map: controllerMap)
         PowerAttribution.diagnoseLinks(&devices, ports: ports, map: controllerMap)

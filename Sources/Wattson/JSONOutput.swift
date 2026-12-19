@@ -192,6 +192,8 @@ enum JSONOutput {
             // Facts about what the cable's chip says, never a rating. Absent
             // when the chip published nothing.
             "cableNotes": port.cableNotes.isEmpty ? nil : port.cableNotes,
+            // Why the cable published nothing, where the reason is knowable.
+            "emarkerSilence": port.emarkerSilence,
             "outputWatts": port.outputWatts,
             "outputVolts": port.outputVolts,
             "outputAmps": port.outputAmps,
@@ -231,7 +233,7 @@ enum JSONOutput {
                 },
             ])
         }
-        if let display = port.display {
+        if port.isConnected, let display = port.display {
             object["display"] = compact([
                 "mode": display.modeSummary,
                 "pixelWidth": display.pixelWidth,
@@ -239,23 +241,22 @@ enum JSONOutput {
                 "refreshHz": display.refreshHz,
                 "minimumGbpsUncompressed": display.minimumGbps,
                 "compression": port.displayCompression,
-                // Why the cable published nothing, where the reason is knowable.
-                "emarkerSilence": port.emarkerSilence,
-                // The controller's own account: which displays arrived on this
-                // port, what each link came up at, and the mode where a serial
-                // matched one.
-                "displayLinks": port.displayLinks.map { link in
-                    [
-                        "index": link.index,
-                        "name": link.productName,
-                        "manufacturer": link.manufacturer,
-                        "linkRate": link.linkRate,
-                        "connector": link.connector,
-                        "tunnelled": link.isTunnelled,
-                        "mode": link.mode?.modeSummary,
-                    ] as [String: Any?]
-                },
             ])
+        }
+        // The controller's own account: which displays arrived on this port,
+        // what each link came up at, and the mode where a serial matched one.
+        if port.isConnected, !port.displayLinks.isEmpty {
+            object["displayLinks"] = port.displayLinks.map { link in
+                compact([
+                    "index": link.index,
+                    "name": link.productName,
+                    "manufacturer": link.manufacturer,
+                    "linkRate": link.linkRate,
+                    "connector": link.connector,
+                    "tunnelled": link.isTunnelled,
+                    "mode": link.mode?.modeSummary,
+                ])
+            }
         }
         if let liquid = port.liquid {
             object["liquidDetection"] = compact([

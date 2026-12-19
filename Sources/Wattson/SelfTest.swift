@@ -49,6 +49,7 @@ enum SelfTest {
         checks += cableLimitChecks()
         checks += menuBarWattsChecks()
         checks += frequencyLadderChecks()
+        checks += attributionAndOutputChecks()
 
         let failures = checks.filter { !$0.passed }
         for check in checks {
@@ -2616,5 +2617,176 @@ enum SelfTest {
                   passed: empty.isEmpty && zeros.isEmpty && short.isEmpty,
                   detail: "got empty=\(empty) zeros=\(zeros) short=\(short)"),
         ]
+    }
+
+    // MARK: - Attribution, multi-source power, split Low Power Mode, JSON shape
+
+    private static func attributionAndOutputChecks() -> [Check] {
+        var checks: [Check] = []
+
+        // Low Power Mode split caption follows the setting, not the current source.
+        let batteryOnly = LowPowerMode.State(onBattery: true, onCharger: false)
+        let chargerOnly = LowPowerMode.State(onBattery: false, onCharger: true)
+        let bothOn = LowPowerMode.State(onBattery: true, onCharger: true)
+        checks.append(Check(
+            name: "low power: split label names the source that is enabled",
+            passed: batteryOnly.splitLabel == "on battery only"
+                && chargerOnly.splitLabel == "on charger only"
+                && bothOn.splitLabel == nil,
+            detail: "got batteryOnly=\(batteryOnly.splitLabel ?? "nil"), chargerOnly=\(chargerOnly.splitLabel ?? "nil")"))
+
+        // Dual-tier USB 3 hubs enumerate as two root devices on one controller.
+        var usb2Hub = DeviceNode(name: "USB2.0 Hub", kind: .usb)
+        usb2Hub.controller = 0x01
+        usb2Hub.children = [DeviceNode(name: "Keyboard", kind: .usb)]
+        var usb3Hub = DeviceNode(name: "USB3.0 Hub", kind: .usb)
+        usb3Hub.controller = 0x01
+        var solo = DeviceNode(name: "SSD", kind: .usb)
+        solo.controller = 0x00
+
+        var port1 = PortInfo(name: "USB-C (front)", kind: .usbC, number: 1, isConnected: true)
+        port1.outputWatts = 4.2
+        var port2 = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        port2.outputWatts = 3.5
+        let map = [0x00: 1, 0x01: 2]
+
+        var attributed = [solo, usb2Hub, usb3Hub]
+        PowerAttribution.apply(to: &attributed, ports: [port1, port2], map: map)
+        checks.append(Check(
+            name: "attribution: a sole device gets the port's measured watts",
+            passed: attributed[0].measuredWatts == 4.2,
+            detail: "got \(show(attributed[0].measuredWatts))"))
+        checks.append(Check(
+            name: "attribution: a companion USB 3 hub with no children is not credited with the port",
+            passed: attributed[1].measuredWatts == nil && attributed[2].measuredWatts == nil,
+            detail: "got hub2=\(show(attributed[1].measuredWatts)) hub3=\(show(attributed[2].measuredWatts))"))
+
+        // Controller learning: evict stale entries for the port, and match on
+        // active USB/CIO transports rather than output VBUS.
+        var dockPort = PortInfo(name: "USB-C (front)", kind: .usbC, number: 1, isConnected: true)
+        dockPort.transportsActive = ["CC", "USB3", "USB2"]
+        var headphonesPort = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        headphonesPort.transportsActive = ["CC"]
+        headphonesPort.outputWatts = 5.0
+        var dockDevice = DeviceNode(name: "Dock Hub", kind: .usb)
+        dockDevice.controller = 0x01
+
+        let learnedDock = PowerAttribution.learnedMapping(
+            from: [0x00: 1, 0x01: 2], devices: [dockDevice], ports: [dockPort, headphonesPort]
+        )
+        checks.append(Check(
+            name: "controller map: powered dock pairs with its USB port, not a power-only neighbour",
+            passed: learnedDock?[0x01] == 1 && learnedDock?[0x00] == nil,
+            detail: "got \(String(describing: learnedDock))"))
+
+        // PowerMonitor.apply(ports:to:): accessory sum + unambiguous charging port.
+        var power = PowerSnapshot()
+        power.externalConnected = true
+        power.inputWatts = 80
+        power.inputVolts = 20
+        power.inputAmps = 4
+
+        var monitorSource = PortInfo(name: "USB-C (front)", kind: .usbC, number: 1, isConnected: true)
+        monitorSource.negotiated = PowerOption(milliamps: 3000, milliwatts: 15_000) // 5 V
+        monitorSource.powerSourceKind = "TypeC"
+        var brickSource = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        brickSource.negotiated = PowerOption(milliamps: 5000, milliwatts: 100_000) // 20 V
+        brickSource.powerSourceKind = "USB-PD"
+
+        var twoSources = power
+        PowerMonitor.apply(ports: [monitorSource, brickSource], to: &twoSources)
+        checks.append(Check(
+            name: "power: two contracts leave the source unnamed and do not overwrite inputVolts",
+            passed: twoSources.sourcePortName == nil && twoSources.inputVolts == 20 && twoSources.inputAmps == 4,
+            detail: "port=\(twoSources.sourcePortName ?? "nil") V=\(show(twoSources.inputVolts)) A=\(show(twoSources.inputAmps))"))
+
+        var oneSource = power
+        oneSource.inputVolts = 5 // stale from a previous 5 V charger
+        oneSource.inputAmps = 16
+        var port3 = PortInfo(name: "USB-C 3", kind: .usbC, number: 3, isConnected: true)
+        port3.outputWatts = 1.8
+        var magSafe = PortInfo(name: "MagSafe 3", kind: .magSafe, number: 1, isConnected: true)
+        magSafe.outputWatts = 9.0 // MagSafe must not count as USB-C accessory draw
+        PowerMonitor.apply(ports: [port1, port3, magSafe, brickSource], to: &oneSource)
+        checks.append(Check(
+            name: "power: one contract corrects stale inputVolts and sums multiple USB-C accessories",
+            passed: oneSource.sourcePortName == "USB-C (rear)"
+                && oneSource.inputVolts == 20 && oneSource.inputAmps == 4
+                && oneSource.accessoryWatts.map { abs($0 - 6.0) < 0.001 } == true,
+            detail: "port=\(oneSource.sourcePortName ?? "nil") V=\(show(oneSource.inputVolts)) acc=\(show(oneSource.accessoryWatts))"))
+
+        var unplugged = PowerSnapshot()
+        unplugged.externalConnected = false
+        unplugged.inputVolts = 0
+        unplugged.sourcePortName = "USB-C (rear)"
+        PowerMonitor.apply(ports: [port1, brickSource], to: &unplugged)
+        checks.append(Check(
+            name: "power: unplugged clears sourcePortName and leaves inputVolts untouched",
+            passed: unplugged.sourcePortName == nil && unplugged.inputVolts == 0
+                && unplugged.accessoryWatts == 4.2,
+            detail: "port=\(unplugged.sourcePortName ?? "nil") V=\(show(unplugged.inputVolts)) acc=\(show(unplugged.accessoryWatts))"))
+
+        // Mid-scan hotplug check: USB data port set changes when a USB device unplugs.
+        var emptyPort1 = dockPort
+        emptyPort1.isConnected = false
+        checks.append(Check(
+            name: "controller map: usbDataPortNumbers changes across a mid-scan unplug",
+            passed: PowerAttribution.usbDataPortNumbers(in: [dockPort, headphonesPort]) == [1]
+                && PowerAttribution.usbDataPortNumbers(in: [emptyPort1, headphonesPort]).isEmpty))
+
+        // Pending notices strip waiting text cleanly when timed out or superseded.
+        let pendingDrive = Notice(
+            id: "devices.1", category: .storage, symbol: "externaldrive.fill",
+            title: "Drive attached", detail: "10 Gbps · reading volume…", isPending: true
+        ).finalizedPending()
+        let barePendingDrive = Notice(
+            id: "devices.2", category: .storage, symbol: "externaldrive.fill",
+            title: "Drive attached", detail: "reading volume…", isPending: true
+        ).finalizedPending()
+        let pendingCharger = Notice(
+            id: NoticeBuilder.adapterNoticeID, category: .power, symbol: "powerplug.fill",
+            title: "Charger attached", detail: "negotiating…", isPending: true
+        ).finalizedPending()
+        checks.append(Check(
+            name: "notices: finalizedPending strips waiting placeholders cleanly",
+            passed: !pendingDrive.isPending && pendingDrive.detail == "10 Gbps"
+                && !barePendingDrive.isPending && barePendingDrive.detail == nil
+                && !pendingCharger.isPending && pendingCharger.detail == nil,
+            detail: "drive=\(pendingDrive.detail ?? "nil") bare=\(barePendingDrive.detail ?? "nil") charger=\(pendingCharger.detail ?? "nil")"))
+
+        // JSONOutput: emarkerSilence and displayLinks live on the port even when
+        // port.display is nil, omit nil fields, and stay absent on idle ports.
+        var jsonPort = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        jsonPort.powerSourceKind = "TypeC"
+        jsonPort.displayLinks = [
+            DisplayLink(portNumber: 2, index: 0, productName: "DELL U2520D",
+                        linkRate: "8.1 Gbps (HBR3)", isActive: true, isTunnelled: true)
+        ]
+        var idlePort = jsonPort
+        idlePort.name = "USB-C (front)"
+        idlePort.number = 1
+        idlePort.isConnected = false
+        idlePort.display = DisplayInfo(id: 1, pixelWidth: 2560, pixelHeight: 1440, refreshHz: 60)
+
+        let rendered = JSONOutput.render(power: oneSource, ports: [jsonPort, idlePort], scan: ScanResult())
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(rendered.utf8))) as? [String: Any]
+        let jsonPorts = parsed?["ports"] as? [[String: Any]]
+        let firstPort = jsonPorts?.first
+        let secondPort = jsonPorts?.last
+        let jsonLinks = firstPort?["displayLinks"] as? [[String: Any]]
+        let hasNull = jsonLinks?.first?.values.contains { $0 is NSNull } ?? true
+        checks.append(Check(
+            name: "json: emarkerSilence and displayLinks appear on connected ports without port.display",
+            passed: firstPort?["emarkerSilence"] is String
+                && jsonLinks?.count == 1
+                && (jsonLinks?.first?["name"] as? String) == "DELL U2520D"
+                && !hasNull,
+            detail: rendered))
+        checks.append(Check(
+            name: "json: idle ports omit display and displayLinks",
+            passed: secondPort?["display"] == nil && secondPort?["displayLinks"] == nil,
+            detail: rendered))
+
+        return checks
     }
 }

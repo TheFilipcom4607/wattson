@@ -32,6 +32,14 @@ enum LowPowerMode {
             guard let onBattery, let onCharger else { return false }
             return onBattery != onCharger
         }
+
+        /// Which power source Low Power Mode is enabled on when the two sources
+        /// disagree. Keyed on the setting itself, not on what the Mac happens
+        /// to be running on right now.
+        var splitLabel: String? {
+            guard isSplit else { return nil }
+            return onCharger == true ? "on charger only" : "on battery only"
+        }
     }
 
     enum Failure: LocalizedError {

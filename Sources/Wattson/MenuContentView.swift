@@ -220,10 +220,10 @@ struct MenuContentView: View {
                     .foregroundStyle(.secondary)
                 Text("Low Power Mode")
                     .font(.system(size: 11))
-                if model.lowPower.isSplit {
+                if let split = model.lowPower.splitLabel {
                     // Two sources set differently is a state this one switch
                     // cannot describe, so it says so rather than lying.
-                    Text(model.power.externalConnected ? "on charger only" : "on battery only")
+                    Text(split)
                         .font(.system(size: 9))
                         .foregroundStyle(.tertiary)
                 }

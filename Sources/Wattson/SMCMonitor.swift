@@ -178,7 +178,7 @@ enum SMCMonitor {
         }
         keys += ["B0AV", "B0AC", "B0FC", "B0DC", "B0CT", "B0TE", "B0TF"]
         return keys.map { key in
-            guard let (info, bytes) = rawBytes(forKey: key) else {
+            guard let (info, bytes) = rawBytes(forKey: key, caching: false) else {
                 return "\(key)=<not available>"
             }
             let type = typeCode(info.dataType)
@@ -204,7 +204,7 @@ enum SMCMonitor {
     /// mistake in it should cost a misread line, not the evidence.
     static func allKeyValues() -> String {
         guard open() else { return "<AppleSMC could not be opened>" }
-        guard let (_, countBytes) = rawBytes(forKey: "#KEY"), countBytes.count >= 4 else {
+        guard let (_, countBytes) = rawBytes(forKey: "#KEY", caching: false), countBytes.count >= 4 else {
             return "<AppleSMC would not report its key count>"
         }
         let count = Int(UInt32(countBytes[0]) << 24 | UInt32(countBytes[1]) << 16
@@ -217,7 +217,7 @@ enum SMCMonitor {
                 lines.append("[\(index)] <no key at this index>")
                 continue
             }
-            guard let (info, bytes) = rawBytes(forKey: key) else {
+            guard let (info, bytes) = rawBytes(forKey: key, caching: false) else {
                 lines.append("\(key)  <unreadable>")
                 continue
             }
@@ -297,8 +297,8 @@ enum SMCMonitor {
         return String(bytes: characters, encoding: .ascii)
     }
 
-    private static func rawBytes(forKey key: String) -> (KeyInfo, [UInt8])? {
-        guard let info = info(for: key), info.dataSize > 0 else { return nil }
+    private static func rawBytes(forKey key: String, caching: Bool = true) -> (KeyInfo, [UInt8])? {
+        guard let info = info(for: key, caching: caching), info.dataSize > 0 else { return nil }
         var input = ParamStruct()
         input.key = code(key)
         input.keyInfo = info
@@ -310,11 +310,17 @@ enum SMCMonitor {
 
     // MARK: - Connection
 
+    /// Guards `connection` and `keyInfoCache`: the power timer reads SMC keys
+    /// on the main actor while diagnostic captures walk every key on a detached
+    /// task.
+    private static let lock = NSLock()
     private static var connection: io_connect_t = 0
     private static var keyInfoCache: [String: KeyInfo] = [:]
 
     @discardableResult
     private static func open() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
         guard connection == 0 else { return true }
         let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
         guard service != 0 else { return false }
@@ -419,21 +425,34 @@ enum SMCMonitor {
         return value?.isEmpty == false ? value : nil
     }
 
-    private static func info(for key: String) -> KeyInfo? {
-        if let cached = keyInfoCache[key] { return cached }
+    private static func info(for key: String, caching: Bool = true) -> KeyInfo? {
+        if caching {
+            lock.lock()
+            let cached = keyInfoCache[key]
+            lock.unlock()
+            if let cached { return cached }
+        }
         var input = ParamStruct()
         input.key = code(key)
         input.data8 = readKeyInfo
         guard let output = call(&input) else { return nil }
-        keyInfoCache[key] = output.keyInfo
+        if caching {
+            lock.lock()
+            keyInfoCache[key] = output.keyInfo
+            lock.unlock()
+        }
         return output.keyInfo
     }
 
     private static func call(_ input: inout ParamStruct) -> ParamStruct? {
+        lock.lock()
+        let connect = connection
+        lock.unlock()
+        guard connect != 0 else { return nil }
         var output = ParamStruct()
         var size = MemoryLayout<ParamStruct>.stride
         let status = IOConnectCallStructMethod(
-            connection, kernelIndex, &input, MemoryLayout<ParamStruct>.stride, &output, &size
+            connect, kernelIndex, &input, MemoryLayout<ParamStruct>.stride, &output, &size
         )
         return status == kIOReturnSuccess && output.result == 0 ? output : nil
     }

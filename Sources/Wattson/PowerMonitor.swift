@@ -524,6 +524,45 @@ enum PowerMonitor {
         return corrected
     }
 
+    /// Joins port-level measurements onto a power snapshot: total USB-C
+    /// accessory draw, which port the charger is on, and stale input-voltage
+    /// correction when a single active contract disagrees with the registry.
+    ///
+    /// Shared by the GUI and the CLI modes (`--dump` / `--json`) so accessory
+    /// wattage and the unambiguous-source rule behave the same everywhere.
+    static func apply(ports: [PortInfo], to snapshot: inout PowerSnapshot) {
+        // Accessory draw is the sum of what the USB-C rails actually deliver,
+        // rather than every rail the SMC exposes.
+        let accessories = ports
+            .filter { $0.kind == .usbC }
+            .compactMap(\.outputWatts)
+            .reduce(0, +)
+        snapshot.accessoryWatts = accessories > 0.05 ? accessories : nil
+
+        // Only name the charging port when an external source is actually
+        // attached and exactly one port holds a power-in contract. With two
+        // sources attached, picking the first alphabetically can credit the
+        // wrong port and overwrite the real input rail with the other source's
+        // voltage.
+        guard snapshot.externalConnected else {
+            snapshot.sourcePortName = nil
+            return
+        }
+        let source = CableLimit.chargingPort(in: ports)
+        snapshot.sourcePortName = source?.name
+
+        // Rail voltage from the registry lags 10-30 s, so a charger swap could
+        // leave it reading 20 V on a 5 V source and inflate the derived amps.
+        // The negotiated contract is current, so trust it when the two disagree.
+        if let contract = source?.negotiated?.volts, contract > 1 {
+            let stale = snapshot.inputVolts.map { abs($0 - contract) / contract > 0.25 } ?? true
+            if stale {
+                snapshot.inputVolts = contract
+                snapshot.inputAmps = snapshot.inputWatts.map { $0 / contract }
+            }
+        }
+    }
+
     /// The keys `health(from:)` reads flat, which macOS 27 publishes only
     /// inside a `BatteryData` dictionary.
     private static let liftedBatteryKeys = [

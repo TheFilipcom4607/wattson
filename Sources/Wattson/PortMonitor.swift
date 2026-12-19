@@ -790,7 +790,11 @@ enum PortMonitor {
         // assigned, and there is nothing here that says which goes with which
         // — the same rule PowerAttribution follows for measured VBUS.
         let displays = DisplayMonitor.read()
-        let carrying = ports.indices.filter { ports[$0].phy?.displayGbps != nil }
+        // Gated on `isConnected`: AppleTypeCPhy keeps reporting its last lane
+        // assignment on an idle port, so an empty port must never claim a screen.
+        let carrying = ports.indices.filter {
+            ports[$0].isConnected && ports[$0].phy?.displayGbps != nil
+        }
         if carrying.count == 1, let display = DisplayMonitor.soleExternal(from: displays) {
             ports[carrying[0]].display = display
         }
@@ -801,7 +805,7 @@ enum PortMonitor {
         // nothing about the mode being scanned out except where a serial
         // matched one.
         let links = DisplayLinkMonitor.joinModes(DisplayLinkMonitor.read(), displays: displays)
-        for index in ports.indices where ports[index].kind == .usbC {
+        for index in ports.indices where ports[index].kind == .usbC && ports[index].isConnected {
             guard let number = ports[index].number else { continue }
             ports[index].displayLinks = links.filter { $0.portNumber == number && $0.isActive }
         }

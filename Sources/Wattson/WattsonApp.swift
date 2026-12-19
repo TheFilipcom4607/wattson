@@ -28,7 +28,9 @@ enum Entry {
             var scan = Scanner.scan()
             PowerAttribution.apply(to: &scan.devices, ports: ports, map: PowerAttribution.storedMap)
             PowerAttribution.diagnoseLinks(&scan.devices, ports: ports, map: PowerAttribution.storedMap)
-            print(JSONOutput.render(power: PowerMonitor.read(), ports: ports, scan: scan))
+            var power = PowerMonitor.read()
+            PowerMonitor.apply(ports: ports, to: &power)
+            print(JSONOutput.render(power: power, ports: ports, scan: scan))
             exit(0)
         }
         if arguments.contains("--dump") {
@@ -37,7 +39,8 @@ enum Entry {
             PowerAttribution.apply(to: &scan.devices, ports: ports, map: PowerAttribution.storedMap)
             PowerAttribution.diagnoseLinks(&scan.devices, ports: ports, map: PowerAttribution.storedMap)
 
-            let power = PowerMonitor.read()
+            var power = PowerMonitor.read()
+            PowerMonitor.apply(ports: ports, to: &power)
             dumpPower(power)
             print("")
             dumpPorts(ports, inputWatts: power.inputWatts,

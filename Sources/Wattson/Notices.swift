@@ -25,6 +25,22 @@ struct Notice: Equatable {
     var detail: String?
     /// Still waiting on the part that makes it worth reading.
     var isPending = false
+
+    /// Drops placeholder waiting text when a pending notice times out or is
+    /// superseded by another notice before its details arrive.
+    func finalizedPending() -> Notice {
+        var settled = self
+        settled.isPending = false
+        if id == NoticeBuilder.adapterNoticeID {
+            if settled.detail == "negotiating…" { settled.detail = nil }
+        } else {
+            settled.detail = settled.detail?
+                .replacingOccurrences(of: " · reading volume…", with: "")
+                .replacingOccurrences(of: "reading volume…", with: "")
+                .nilIfEmpty
+        }
+        return settled
+    }
 }
 
 /// Which surfaces a notice goes to. Both can be on at once.
@@ -49,12 +65,28 @@ final class NoticeCenter {
     /// an app people say no to.
     private(set) var centerAuthorized = false
 
+    /// Whether an in-app toast is currently on screen.
+    var isToastVisible: Bool { toasts.isShowing }
+
+    var onToastDismiss: (() -> Void)? {
+        get { toasts.onDismiss }
+        set { toasts.onDismiss = newValue }
+    }
+
     /// A bare binary has no bundle identity, and `UNUserNotificationCenter`
     /// raises rather than returning nil for one. `--dump` must not trip on it.
     private var canUseNotificationCenter: Bool { Bundle.main.bundleIdentifier != nil }
 
     func post(_ notice: Notice) {
         if delivery.panel { toasts.show(notice) }
+        updateNotificationCenter(notice)
+    }
+
+    /// Delivers or replaces a notice in Notification Center only, without
+    /// bringing up the in-app toast. Used when a newer notice supersedes a
+    /// pending one so the old entry does not remain in history reading
+    /// "reading volume…" or "negotiating…".
+    func updateNotificationCenter(_ notice: Notice) {
         guard delivery.notificationCenter, centerAuthorized, canUseNotificationCenter else { return }
         let content = UNMutableNotificationContent()
         content.title = notice.title
