@@ -287,8 +287,28 @@ final class CPUSpeedReader {
     ///
     /// From the device tree rather than a table of Apple's published figures,
     /// so it is right on machines that did not exist when this was written.
-    /// The property is pairs of 32-bit (frequency in kHz, voltage); only the
-    /// first half of each pair is wanted here.
+    /// The property is pairs of 32-bit (frequency, voltage); only the first
+    /// half of each pair is wanted here.
+    ///
+    /// M1–M3 store the frequency in Hz and M4+ switched to kHz (a 4.46 GHz
+    /// clock overflows `UInt32` in Hz). Assuming kHz showed an M1 Air as
+    /// `1593.66 GHz of 3204.00 GHz` in #4. The two sit three orders of
+    /// magnitude apart, so the top entry settles the unit without a chip table.
+    static func ladder(from data: Data) -> [Double] {
+        guard data.count >= 8 else { return [] }
+        var rawValues: [UInt32] = []
+        data.withUnsafeBytes { raw in
+            for offset in stride(from: 0, to: data.count - 7, by: 8) {
+                let value = raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
+                if value > 0 { rawValues.append(value) }
+            }
+        }
+        guard let top = rawValues.max() else { return [] }
+        // 100 MHz in Hz, or 100 GHz in kHz.
+        let divisor: Double = top >= 100_000_000 ? 1_000_000 : 1_000
+        return rawValues.map { Double($0) / divisor }
+    }
+
     private static func ladder(forKey key: String) -> [Double] {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(
@@ -300,15 +320,9 @@ final class CPUSpeedReader {
             defer { IOObjectRelease(service) }
             guard let data = IORegistryEntryCreateCFProperty(
                 service, key as CFString, kCFAllocatorDefault, 0
-            )?.takeRetainedValue() as? Data, data.count >= 8 else { continue }
+            )?.takeRetainedValue() as? Data else { continue }
 
-            var steps: [Double] = []
-            data.withUnsafeBytes { raw in
-                for offset in stride(from: 0, to: data.count - 7, by: 8) {
-                    let kilohertz = raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self)
-                    if kilohertz > 0 { steps.append(Double(kilohertz) / 1000) }
-                }
-            }
+            let steps = ladder(from: data)
             if !steps.isEmpty { return steps }
         }
         return []

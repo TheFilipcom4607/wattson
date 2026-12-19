@@ -48,6 +48,7 @@ enum SelfTest {
         checks += sourceCapabilityChecks()
         checks += cableLimitChecks()
         checks += menuBarWattsChecks()
+        checks += frequencyLadderChecks()
 
         let failures = checks.filter { !$0.passed }
         for check in checks {
@@ -2580,5 +2581,40 @@ enum SelfTest {
         checks.append(Check(name: "display: no verdict without a known link rate",
                             passed: port.displayCompression == nil))
         return checks
+    }
+
+    // MARK: - CPU frequency ladder units
+
+    private static func frequencyLadderChecks() -> [Check] {
+        func encode(_ frequencies: [UInt32]) -> Data {
+            var data = Data()
+            for (index, freq) in frequencies.enumerated() {
+                var f = freq.littleEndian
+                var v = UInt32(800 + index).littleEndian
+                withUnsafeBytes(of: &f) { data.append(contentsOf: $0) }
+                withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+            }
+            return data
+        }
+
+        // M1-style Hz entries (top clock from the #4 screenshot: 3.204 GHz).
+        let hz = CPUSpeedReader.ladder(from: encode([600_000_000, 3_204_000_000]))
+        // M4 (Mac16,12) kHz endpoints, read from this machine's voltage-states5-sram.
+        let khz = CPUSpeedReader.ladder(from: encode([912_000, 4_464_000]))
+        let empty = CPUSpeedReader.ladder(from: Data())
+        let zeros = CPUSpeedReader.ladder(from: encode([0, 0]))
+        let short = CPUSpeedReader.ladder(from: Data([0x01, 0x02, 0x03]))
+
+        return [
+            Check(name: "cpu ladder: Hz entries (M1–M3) decode to MHz",
+                  passed: hz == [600, 3204],
+                  detail: "got \(hz)"),
+            Check(name: "cpu ladder: kHz entries (M4+) decode to MHz",
+                  passed: khz == [912, 4464],
+                  detail: "got \(khz)"),
+            Check(name: "cpu ladder: empty, short and zero-only data return nothing",
+                  passed: empty.isEmpty && zeros.isEmpty && short.isEmpty,
+                  detail: "got empty=\(empty) zeros=\(zeros) short=\(short)"),
+        ]
     }
 }

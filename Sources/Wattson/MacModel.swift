@@ -34,7 +34,8 @@ enum MacModel {
     /// absent rather than zero: the question does not apply to them.
     private static let chargeCeilings: [String: Double] = [
         // MacBook Air
-        "MacBookAir10,1": 30,   // M1, 13"
+        // Ships with a 30 W brick, but pulls ~43–47 W from a bigger adapter (#4).
+        "MacBookAir10,1": 45,   // M1, 13"
         "Mac14,2": 67,          // M2, 13"
         "Mac14,15": 70,         // M2, 15"
         "Mac15,12": 70,         // M3, 13"
