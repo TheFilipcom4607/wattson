@@ -778,6 +778,7 @@ enum SelfTest {
             "Active": true,
             "Tunneled": true,
             "LinkRateDescription": "8.1 Gbps (HBR3)",
+            "LaneCount": NSNumber(value: 4),
             "TransportDescription": "Port-USB-C@2/CIO/DisplayPort@\(index)",
             "Metadata": [
                 "ManufacturerName": "DEL",
@@ -807,8 +808,10 @@ enum SelfTest {
             passed: first.portNumber == 2 && second.portNumber == 2,
             detail: "got \(first.portNumber) and \(second.portNumber)"))
         checks.append(Check(
-            name: "display link: the monitor's own name and link rate are read",
+            name: "display link: the monitor's own name, link rate and lane count are read",
             passed: first.productName == "DELL U2520D" && first.linkRate == "8.1 Gbps (HBR3)"
+                && first.laneCount == 4 && first.linkGbps == 32.4
+                && first.bandwidthSummary == "32.4 Gbps over 4 lanes HBR3"
                 && first.connector == "DP" && first.isTunnelled,
             detail: first.summary))
 
@@ -854,6 +857,27 @@ enum SelfTest {
         checks.append(Check(
             name: "display link: a serial of zero is not an identifier",
             passed: DisplayLinkMonitor.joinModes([unserialised], displays: [left, right])[0].mode == nil))
+        // Duplicate serials on the link side must not both claim one display.
+        var twinLink = second
+        twinLink.serial = first.serial
+        let duplicateLinks = DisplayLinkMonitor.joinModes([first, twinLink], displays: [right])
+        checks.append(Check(
+            name: "display link: two active links claiming one serial get no mode at all",
+            passed: duplicateLinks.allSatisfy { $0.mode == nil }))
+        // Built-in displays never match an external DisplayPort link.
+        var builtInCollision = right
+        builtInCollision.isBuiltIn = true
+        checks.append(Check(
+            name: "display link: built-in displays are excluded from external link joins",
+            passed: DisplayLinkMonitor.joinModes([first], displays: [builtInCollision])[0].mode == nil))
+        // Only DisplayPort's 1, 2 or 4 lanes are accepted; unexpected values
+        // leave laneCount and linkGbps nil rather than manufacturing bandwidth.
+        var bogusLanes = dockDisplayNode(index: 0, serial: 0x304E374C)
+        bogusLanes["LaneCount"] = NSNumber(value: 3)
+        let bogus = DisplayLinkMonitor.link(from: bogusLanes)
+        checks.append(Check(
+            name: "display link: invalid LaneCount values are rejected",
+            passed: bogus != nil && bogus?.laneCount == nil && bogus?.linkGbps == nil))
         // A node with no port is not attachable, and attaching is the point.
         checks.append(Check(
             name: "display link: a node naming no port is refused",
@@ -2484,9 +2508,10 @@ enum SelfTest {
         checks.append(Check(name: "lanes: both lanes read as DisplayPort",
                             passed: display.laneSummary == "Both lanes: DisplayPort",
                             detail: "got \(display.laneSummary ?? "nil")"))
-        // 8.10 per lane across the two lanes actually carrying the display.
-        checks.append(Check(name: "lanes: display bandwidth is summed over its own lanes",
-                            passed: display.displaySummary == "16.2 Gbps over 2 lanes HBR3",
+        // AppleTypeCPhy lists USB-C lane pairs (2 max), not DP lanes (4 max),
+        // so it reports only the per-lane rate and never multiplies by pair count (#5).
+        checks.append(Check(name: "lanes: PHY display summary stays per-lane without guessing DP lanes",
+                            passed: display.displaySummary == "8.10 Gbps per lane HBR3",
                             detail: "got \(display.displaySummary ?? "nil")"))
         checks.append(Check(name: "lanes: the rate name comes from the controller's string",
                             passed: display.displayLinkRate == "8.10Gbps/lane (HBR3)"))
@@ -2523,8 +2548,8 @@ enum SelfTest {
                             detail: "got \(split?.laneSummary ?? "nil")"))
         checks.append(Check(name: "lanes: a split assignment is not a display taking everything",
                             passed: split?.takesAllLanesForDisplay == false))
-        checks.append(Check(name: "lanes: display bandwidth counts only the display's lane",
-                            passed: split?.displaySummary == "8.1 Gbps over 1 lane HBR3",
+        checks.append(Check(name: "lanes: a split PHY still reports per-lane rate only",
+                            passed: split?.displaySummary == "8.10 Gbps per lane HBR3",
                             detail: "got \(split?.displaySummary ?? "nil")"))
         return checks
     }
@@ -2581,6 +2606,155 @@ enum SelfTest {
         port.display = uhd
         checks.append(Check(name: "display: no verdict without a known link rate",
                             passed: port.displayCompression == nil))
+
+        // Issue #5: 4K60 monitor (LG 27UP850K-W) in fractional HiDPI scaling
+        // ("Looks like 3360 x 1890" -> CoreGraphics reports 6720 x 3780 render
+        // pixels) over 4 lanes HBR2 (21.6 Gbps). IOMobileFramebufferShim
+        // publishes the actual 3840 x 2160 @ 60 Hz output timing, and
+        // IOPortTransportStateDisplayPort publishes LaneCount = 4.
+        let lgFramebuffer: [String: Any] = [
+            "external": true,
+            "DisplayWidth": NSNumber(value: 3840),
+            "DisplayHeight": NSNumber(value: 2160),
+            "DPTimingModeId": NSNumber(value: 46),
+            "TimingElements": [[
+                "ID": NSNumber(value: 46),
+                "HorizontalAttributes": ["Active": NSNumber(value: 3840)],
+                "VerticalAttributes": [
+                    "Active": NSNumber(value: 2160),
+                    "SyncRate": NSNumber(value: 3_932_160),
+                    "PreciseSyncRate": NSNumber(value: 3_931_963),
+                ],
+            ]],
+            "DisplayAttributes": [
+                "ProductAttributes": ["SerialNumber": NSNumber(value: 16_843_009)],
+            ],
+        ]
+        let emptyFramebuffer: [String: Any] = [
+            "external": true,
+            "NormalModeActive": true,
+        ]
+        let lgTiming = DisplayMonitor.timing(from: lgFramebuffer)
+        checks.append(Check(
+            name: "display: IOMobileFramebufferShim decodes active output timing and ignores empty pipes",
+            passed: lgTiming?.width == 3840 && lgTiming?.height == 2160
+                && lgTiming?.isExternal == true && lgTiming?.serial == 16_843_009
+                && (lgTiming?.refreshHz.map { abs($0 - 60.0) < 0.05 } ?? false)
+                && DisplayMonitor.timing(from: emptyFramebuffer) == nil,
+            detail: "got \(String(describing: lgTiming))"))
+
+        var scaledCG = DisplayInfo(id: 10)
+        scaledCG.serial = 16_843_009
+        scaledCG.pixelWidth = 6720
+        scaledCG.pixelHeight = 3780
+        scaledCG.refreshHz = 60
+        scaledCG.hasBackingScale = true
+        // Without a framebuffer timing, a HiDPI-scaled mode must stay silent
+        // rather than treating its 2x render buffer as wire pixels, and label
+        // its mode summary honestly as a backing size.
+        checks.append(Check(
+            name: "display: a HiDPI render size without wire timing claims no bandwidth floor",
+            passed: scaledCG.minimumGbps == nil
+                && scaledCG.compressionVerdict(linkGbps: 21.6) == nil
+                && scaledCG.modeSummary.contains("(backing)")))
+
+        let resolved = DisplayMonitor.applyTimings([lgTiming].compactMap { $0 }, to: [scaledCG])
+        let lgLink = DisplayLinkMonitor.link(from: [
+            "ParentBuiltInPortNumber": NSNumber(value: 2),
+            "Index": NSNumber(value: 0),
+            "Active": true,
+            "Tunneled": false,
+            "LinkRateDescription": "5.4 Gbps (HBR2)",
+            "LaneCount": NSNumber(value: 4),
+            "Metadata": [
+                "ProductName": "LG HDR 4K",
+                "SerialNumber": NSNumber(value: 16_843_009),
+            ] as [String: Any],
+        ])
+        let joinedLG = DisplayLinkMonitor.joinModes([lgLink].compactMap { $0 }, displays: resolved)
+        guard let firstLG = joinedLG.first else {
+            checks.append(Check(name: "display: LG 4-lane HBR2 fixture decoded", passed: false))
+            return checks
+        }
+        var lgPort = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        lgPort.displayLinks = joinedLG
+        lgPort.display = resolved.first
+        checks.append(Check(
+            name: "display: 4K60 HiDPI on 4-lane HBR2 reports 21.6 Gbps and no false DSC (#5)",
+            passed: lgPort.displayLinkSummary == "21.6 Gbps over 4 lanes HBR2"
+                && resolved.first?.pixelWidth == 3840 && resolved.first?.pixelHeight == 2160
+                && lgPort.displayCompression == nil,
+            detail: "link=\(lgPort.displayLinkSummary ?? "nil") mode=\(resolved.first?.modeSummary ?? "nil") dsc=\(lgPort.displayCompression ?? "nil")"))
+
+        // Same 4K60 output timing on a genuine 2-lane HBR2 link (10.8 Gbps)
+        // must still fire the compression verdict: 14.9 > 10.8.
+        var narrowLink = firstLG
+        narrowLink.laneCount = 2
+        var narrowPort = lgPort
+        narrowPort.displayLinks = [narrowLink]
+        checks.append(Check(
+            name: "display: 4K60 on 2-lane HBR2 (10.8 Gbps) still proves compression",
+            passed: narrowPort.displayLinkSummary == "10.8 Gbps over 2 lanes HBR2"
+                && narrowPort.displayCompression?.contains("14.9") == true
+                && narrowPort.displayCompression?.contains("10.8") == true,
+            detail: narrowPort.displayCompression ?? "nil"))
+
+        // Conflicting non-zero serials must never be paired by singleton fallback,
+        // while a zero-serial sole monitor still falls back cleanly.
+        var conflictingCG = scaledCG
+        conflictingCG.serial = 0x22222222
+        let refusedTiming = DisplayMonitor.applyTimings([lgTiming].compactMap { $0 }, to: [conflictingCG])
+        checks.append(Check(
+            name: "display: conflicting non-zero serials refuse the singleton timing fallback",
+            passed: refusedTiming.first?.hasBackingScale == true
+                && refusedTiming.first?.pixelWidth == 6720))
+
+        var zeroSerialCG = scaledCG
+        zeroSerialCG.serial = 0
+        let zeroResolved = DisplayMonitor.applyTimings([lgTiming].compactMap { $0 }, to: [zeroSerialCG])
+        var zeroLink = narrowLink
+        zeroLink.serial = 0
+        zeroLink.mode = nil
+        var zeroPort = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        zeroPort.displayLinks = [zeroLink]
+        zeroPort.display = zeroResolved.first
+        checks.append(Check(
+            name: "display: a lone zero-serial display still uses wire timing and link fallback",
+            passed: zeroResolved.first?.pixelWidth == 3840
+                && zeroResolved.first?.hasBackingScale == false
+                && zeroPort.displayCompression?.contains("14.9") == true))
+
+        var mismatchedLink = narrowLink
+        mismatchedLink.serial = 0x33333333
+        mismatchedLink.mode = nil
+        var mismatchedPort = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        mismatchedPort.displayLinks = [mismatchedLink]
+        mismatchedPort.display = resolved.first
+        checks.append(Check(
+            name: "display: conflicting non-zero serials refuse the port compression fallback",
+            passed: mismatchedPort.displayCompression == nil))
+
+        // Three-way conflict: CG reports 0, framebuffer reports serial A, and
+        // the DP link reports serial B — preserving the framebuffer's serial
+        // ensures the port fallback still catches the disagreement.
+        var threeWayPort = PortInfo(name: "USB-C (rear)", kind: .usbC, number: 2, isConnected: true)
+        threeWayPort.displayLinks = [mismatchedLink]
+        threeWayPort.display = zeroResolved.first
+        checks.append(Check(
+            name: "display: three-way serial conflict (CG=0, FB=A, link=B) refuses compression fallback",
+            passed: zeroResolved.first?.serial == 16_843_009 && threeWayPort.displayCompression == nil))
+
+        // Duplicate serials on the CG side must not both grab the same framebuffer timing.
+        var twinCG = DisplayInfo(id: 11)
+        twinCG.serial = scaledCG.serial
+        twinCG.pixelWidth = scaledCG.pixelWidth
+        twinCG.pixelHeight = scaledCG.pixelHeight
+        twinCG.refreshHz = scaledCG.refreshHz
+        twinCG.hasBackingScale = true
+        let dupCG = DisplayMonitor.applyTimings([lgTiming].compactMap { $0 }, to: [scaledCG, twinCG])
+        checks.append(Check(
+            name: "display: two external displays sharing a serial refuse framebuffer timing",
+            passed: dupCG.allSatisfy { $0.hasBackingScale && $0.pixelWidth == 6720 }))
         return checks
     }
 

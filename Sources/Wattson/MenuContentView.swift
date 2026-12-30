@@ -973,11 +973,11 @@ private struct ConnectionCard: View {
             // Gated on the port being occupied: an idle port's lanes are parked
             // rather than contended, and AppleTypeCPhy goes on reporting the
             // last assignment it made.
-            if port.describesCable, port.isConnected, let phy = port.phy {
-                if let lanes = phy.laneSummary {
+            if port.describesCable, port.isConnected {
+                if let lanes = port.phy?.laneSummary {
                     rows.append(("Lanes", lanes))
                 }
-                if let display = phy.displaySummary {
+                if let display = port.displayLinkSummary {
                     rows.append(("Display link", display))
                 }
             }

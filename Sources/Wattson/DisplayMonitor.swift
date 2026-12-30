@@ -3,18 +3,31 @@ import Foundation
 
 /// A display the Mac is currently driving.
 ///
-/// The mode is what macOS is actually scanning out, as opposed to what the
-/// monitor or the cable could manage. Paired with the DisplayPort link rate
-/// from `PhyMonitor`, it answers the question a monitor plugged into a USB-C
-/// port always raises: is this running at full quality, or has something in
-/// the chain quietly given up bandwidth?
+/// The mode is the active output timing being scanned out over the wire, as
+/// opposed to what the monitor or the cable could manage — and as opposed to
+/// the larger backing buffer macOS renders into for fractional HiDPI scaling.
+/// Paired with the DisplayPort link from `DisplayLinkMonitor`, it answers the
+/// question a monitor plugged into a USB-C port always raises: is this running
+/// at full quality, or has something in the chain quietly given up bandwidth?
 struct DisplayInfo: Identifiable, Hashable {
     let id: UInt32
     var isBuiltIn = false
-    /// Real scanned-out pixels, not the point size the desktop is laid out in.
+    /// Active scanned-out pixels on the wire when `IOMobileFramebuffer`
+    /// answered; otherwise CoreGraphics's backing pixel size.
     var pixelWidth = 0
     var pixelHeight = 0
     var refreshHz: Double = 0
+    /// True when `pixelWidth`/`pixelHeight` came from a HiDPI-scaled
+    /// CoreGraphics mode and could not be replaced with the active output
+    /// timing from `IOMobileFramebuffer`.
+    ///
+    /// In fractional HiDPI scaling (e.g. "Looks like 3360 × 1890" on a 4K
+    /// panel), `CGDisplayMode` reports the 2× render buffer (`6720 × 3780`)
+    /// that the display pipe downscales to `3840 × 2160` before it ever hits
+    /// the wire (#5). Feeding that render size into `minimumGbps` invents
+    /// bandwidth the link is not carrying, so when the framebuffer cannot tell
+    /// us the real wire timing, a scaled mode stays silent rather than lying.
+    var hasBackingScale = false
     /// The display's registered manufacturer ID, as EDID states it.
     var vendorID: UInt32?
     var modelNumber: UInt32?
@@ -25,7 +38,8 @@ struct DisplayInfo: Identifiable, Hashable {
 
     var modeSummary: String {
         let refresh = refreshHz > 0 ? String(format: " @ %.0f Hz", refreshHz) : ""
-        return "\(pixelWidth) × \(pixelHeight)\(refresh)"
+        let suffix = hasBackingScale ? " (backing)" : ""
+        return "\(pixelWidth) × \(pixelHeight)\(refresh)\(suffix)"
     }
 
     /// The floor on what this mode needs, in gigabits per second: every pixel,
@@ -38,7 +52,7 @@ struct DisplayInfo: Identifiable, Hashable {
     /// is enough for the only inference worth drawing — see
     /// `cannotFitUncompressed(in:)`.
     var minimumGbps: Double? {
-        guard pixelWidth > 0, pixelHeight > 0, refreshHz > 0 else { return nil }
+        guard !hasBackingScale, pixelWidth > 0, pixelHeight > 0, refreshHz > 0 else { return nil }
         let pixelsPerSecond = Double(pixelWidth) * Double(pixelHeight) * refreshHz
         return pixelsPerSecond * 24 * 1.25 / 1_000_000_000
     }
@@ -107,6 +121,9 @@ struct DisplayLink: Hashable {
     var serial: UInt32?
     /// Per lane, as the controller words it: "8.1 Gbps (HBR3)".
     var linkRate: String?
+    /// Trained DisplayPort lanes (1, 2 or 4), as the port controller states it.
+    /// Nil when absent or zero.
+    var laneCount: Int?
     /// "DP" or "HDMI" — what the far end of the link actually is, which tells
     /// an adapter in the chain from a monitor plugged straight in.
     var connector: String?
@@ -115,17 +132,70 @@ struct DisplayLink: Hashable {
     /// own high-speed lanes.
     var isTunnelled: Bool = false
     var yearOfManufacture: Int?
-    /// The mode CoreGraphics is scanning out on this display, matched by
-    /// serial. Nil when nothing could be matched without guessing.
+    /// The mode being scanned out on this display, matched by serial. Nil when
+    /// nothing could be matched without guessing.
     var mode: DisplayInfo?
 
-    /// "DELL U2520D — 8.1 Gbps (HBR3), tunnelled"
+    /// DisplayPort only defines 1, 2 or 4 active lanes; anything else from a
+    /// private registry property is treated as unread rather than trusted to
+    /// manufacture bandwidth.
+    static let validLaneCounts: Set<Int> = [1, 2, 4]
+
+    /// Total capacity of this DisplayPort link in gigabits per second, across
+    /// its active trained lanes. Nil when either the rate or lane count is
+    /// missing or outside DisplayPort's 1/2/4-lane set.
+    var linkGbps: Double? {
+        guard let rate = PhyLink.parseRate(linkRate),
+              let laneCount, Self.validLaneCounts.contains(laneCount)
+        else { return nil }
+        return rate.perLane * Double(laneCount)
+    }
+
+    /// "21.6 Gbps over 4 lanes HBR2" when both rate and lane count are known,
+    /// falling back to the per-lane rate without guessing a lane count.
+    var bandwidthSummary: String? {
+        guard let rate = PhyLink.parseRate(linkRate) else { return nil }
+        let suffix = rate.name.isEmpty ? "" : " \(rate.name)"
+        guard let laneCount, Self.validLaneCounts.contains(laneCount) else {
+            return String(format: "%.2f Gbps per lane%@", rate.perLane, suffix)
+        }
+        return String(
+            format: "%.1f Gbps over %d lane%@%@",
+            rate.perLane * Double(laneCount), laneCount, laneCount == 1 ? "" : "s", suffix
+        )
+    }
+
+    /// One-way compression verdict for this stream, when both its active wire
+    /// mode and trained link capacity are known.
+    var compressionVerdict: String? {
+        guard let mode, let gbps = linkGbps else { return nil }
+        return mode.compressionVerdict(linkGbps: gbps)
+    }
+
+    /// "DELL U2520D — 32.4 Gbps over 4 lanes HBR3 — tunnelled"
     var summary: String {
         var parts = [productName ?? "Display \(index)"]
-        if let linkRate { parts.append(linkRate) }
+        if let bandwidth = bandwidthSummary ?? linkRate { parts.append(bandwidth) }
         if isTunnelled { parts.append("tunnelled") }
         return parts.joined(separator: " — ")
     }
+}
+
+/// Active output timing read from `IOMobileFramebuffer` (Apple silicon's
+/// `IOMobileFramebufferShim`).
+///
+/// CoreGraphics reports the backing buffer macOS renders into — `6720 × 3780`
+/// for a 4K monitor scaled to "Looks like 3360 × 1890" — while the display
+/// controller downscales that frame to `3840 × 2160` before putting it on the
+/// DisplayPort link. The framebuffer node publishes the actual timing going
+/// out over the wire (`DisplayWidth`/`DisplayHeight` and the active entry in
+/// `TimingElements` selected by `DPTimingModeId`).
+struct DisplayTiming: Hashable {
+    var width: Int
+    var height: Int
+    var refreshHz: Double?
+    var isExternal: Bool
+    var serial: UInt32?
 }
 
 enum DisplayLinkMonitor {
@@ -152,15 +222,19 @@ enum DisplayLinkMonitor {
 
     /// Attaches each link's scanned-out mode, matched on the EDID serial.
     ///
-    /// Serial only. Vendor and product would match both of a matched pair of
-    /// monitors, and a mode put against the wrong one of two identical Dells is
-    /// wrong in a way nobody could see — which is the failure this join exists
-    /// to avoid, not one to accept quietly. A serial of zero is not an
-    /// identifier and matches nothing.
+    /// Serial only, unique on both sides, and external displays only. Vendor
+    /// and product would match both of a matched pair of monitors, and two
+    /// identical monitors publishing the same dummy serial (or a stale twin
+    /// link) would put a mode — and its DSC verdict — against the wrong cable.
+    /// A serial of zero is not an identifier and matches nothing.
     static func joinModes(_ links: [DisplayLink], displays: [DisplayInfo]) -> [DisplayLink] {
-        links.map { link in
+        let external = displays.filter { !$0.isBuiltIn }
+        let activeLinks = links.filter(\.isActive)
+        return links.map { link in
             guard let serial = link.serial, serial != 0 else { return link }
-            let matches = displays.filter { $0.serial == serial }
+            let peerLinks = link.isActive ? activeLinks : links
+            guard peerLinks.filter({ $0.serial == serial }).count == 1 else { return link }
+            let matches = external.filter { $0.serial == serial }
             guard matches.count == 1 else { return link }
             var joined = link
             joined.mode = matches[0]
@@ -188,6 +262,9 @@ enum DisplayLinkMonitor {
               port > 0
         else { return nil }
 
+        let laneCount = number("LaneCount").flatMap {
+            DisplayLink.validLaneCounts.contains($0) ? $0 : nil
+        }
         return DisplayLink(
             portNumber: port,
             index: (properties["Index"] as? NSNumber)?.intValue ?? 0,
@@ -196,6 +273,7 @@ enum DisplayLinkMonitor {
             productID: number("ProductID"),
             serial: number("SerialNumber").map { UInt32(truncatingIfNeeded: $0) },
             linkRate: text("LinkRateDescription"),
+            laneCount: laneCount,
             connector: text("DFP Type Description"),
             isActive: properties["Active"] as? Bool ?? false,
             isTunnelled: properties["Tunneled"] as? Bool ?? false,
@@ -214,7 +292,7 @@ enum DisplayMonitor {
         var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
         guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return [] }
 
-        return ids.prefix(Int(count)).compactMap { id in
+        let displays: [DisplayInfo] = ids.prefix(Int(count)).compactMap { id in
             var info = DisplayInfo(id: id)
             info.isBuiltIn = CGDisplayIsBuiltin(id) != 0
             info.vendorID = CGDisplayVendorNumber(id)
@@ -224,7 +302,114 @@ enum DisplayMonitor {
             info.pixelWidth = mode.pixelWidth
             info.pixelHeight = mode.pixelHeight
             info.refreshHz = mode.refreshRate
+            info.hasBackingScale = mode.pixelWidth != mode.width || mode.pixelHeight != mode.height
             return info
+        }
+        return applyTimings(readTimings(), to: displays)
+    }
+
+    /// Reads the active wire timings from every `IOMobileFramebuffer` node
+    /// currently driving a display.
+    static func readTimings() -> [DisplayTiming] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(
+            kIOMainPortDefault, IOServiceMatching("IOMobileFramebuffer"), &iterator
+        ) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+
+        var timings: [DisplayTiming] = []
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            var unmanaged: Unmanaged<CFMutableDictionary>?
+            guard IORegistryEntryCreateCFProperties(
+                service, &unmanaged, kCFAllocatorDefault, 0
+            ) == KERN_SUCCESS, let properties = unmanaged?.takeRetainedValue() as? [String: Any]
+            else { continue }
+            if let timing = self.timing(from: properties) { timings.append(timing) }
+        }
+        return timings
+    }
+
+    /// Decodes one `IOMobileFramebuffer` property dictionary. Split from the
+    /// walk so recorded captures replay through it in `--selftest`.
+    ///
+    /// Idle external pipes (`dispext1` with nothing plugged in) can still have
+    /// `NormalModeActive = Yes`, so presence of a positive active width and
+    /// height is what separates a driven display from an empty pipe.
+    static func timing(from properties: [String: Any]) -> DisplayTiming? {
+        var width = (properties["DisplayWidth"] as? NSNumber)?.intValue ?? 0
+        var height = (properties["DisplayHeight"] as? NSNumber)?.intValue ?? 0
+        var refreshHz: Double?
+
+        if let timingID = (properties["DPTimingModeId"] as? NSNumber)?.intValue,
+           let elements = properties["TimingElements"] as? [[String: Any]],
+           let active = elements.first(where: { ($0["ID"] as? NSNumber)?.intValue == timingID }) {
+            let horiz = active["HorizontalAttributes"] as? [String: Any]
+            let vert = active["VerticalAttributes"] as? [String: Any]
+            if let activeW = (horiz?["Active"] as? NSNumber)?.intValue, activeW > 0 { width = activeW }
+            if let activeH = (vert?["Active"] as? NSNumber)?.intValue, activeH > 0 { height = activeH }
+            // Fixed-point 16.16 Hz in `PreciseSyncRate` / `SyncRate`.
+            let precise = (vert?["PreciseSyncRate"] as? NSNumber)?.doubleValue ?? 0
+            let coarse = (vert?["SyncRate"] as? NSNumber)?.doubleValue ?? 0
+            let rawRate = precise > 0 ? precise : coarse
+            if rawRate > 0 { refreshHz = rawRate / 65536.0 }
+        }
+
+        guard width > 0, height > 0 else { return nil }
+
+        let attributes = properties["DisplayAttributes"] as? [String: Any]
+        let product = attributes?["ProductAttributes"] as? [String: Any]
+        let serial = (product?["SerialNumber"] as? NSNumber).map { UInt32(truncatingIfNeeded: $0.intValue) }
+
+        return DisplayTiming(
+            width: width,
+            height: height,
+            refreshHz: refreshHz,
+            isExternal: properties["external"] as? Bool ?? false,
+            serial: serial
+        )
+    }
+
+    /// Replaces CoreGraphics's backing-buffer dimensions with the framebuffer's
+    /// active wire timing wherever the pairing is unambiguous.
+    ///
+    /// Matched by EDID serial first, unique on both the display and timing
+    /// sides so two monitors sharing a dummy serial never trade timings. Falls
+    /// back to pairing a lone external display with a lone external framebuffer
+    /// only when at least one side has no non-zero serial — conflicting
+    /// non-zero serials (e.g. a stale framebuffer during hotplug) are refused.
+    static func applyTimings(_ timings: [DisplayTiming], to displays: [DisplayInfo]) -> [DisplayInfo] {
+        let externalDisplays = displays.filter { !$0.isBuiltIn }
+        let externalTimings = timings.filter(\.isExternal)
+
+        return displays.map { display in
+            let candidates = timings.filter { $0.isExternal == !display.isBuiltIn }
+            let peerDisplays = displays.filter { $0.isBuiltIn == display.isBuiltIn }
+            var matched: DisplayTiming?
+            if let serial = display.serial, serial != 0,
+               peerDisplays.filter({ $0.serial == serial }).count == 1 {
+                let bySerial = candidates.filter { $0.serial == serial }
+                if bySerial.count == 1 { matched = bySerial[0] }
+            }
+            if matched == nil, !display.isBuiltIn,
+               externalDisplays.count == 1, externalTimings.count == 1 {
+                let candidate = externalTimings[0]
+                let missingSerial = (display.serial ?? 0) == 0 || (candidate.serial ?? 0) == 0
+                if missingSerial { matched = candidate }
+            }
+            guard let timing = matched else { return display }
+            var updated = display
+            updated.pixelWidth = timing.width
+            updated.pixelHeight = timing.height
+            if let hz = timing.refreshHz { updated.refreshHz = hz }
+            // Preserve the framebuffer's serial when CoreGraphics reported
+            // none, so a downstream link with a different non-zero serial
+            // cannot pair through the zero-serial fallback.
+            if (updated.serial ?? 0) == 0, let timingSerial = timing.serial, timingSerial != 0 {
+                updated.serial = timingSerial
+            }
+            updated.hasBackingScale = false
+            return updated
         }
     }
 

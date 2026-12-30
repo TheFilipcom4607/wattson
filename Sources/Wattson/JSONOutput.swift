@@ -223,7 +223,7 @@ enum JSONOutput {
         if let phy = port.phy, port.isConnected {
             object["lanes"] = compact([
                 "summary": phy.laneSummary,
-                "display": phy.displaySummary,
+                "display": port.displayLinkSummary,
                 "displayLinkRate": phy.displayLinkRate ?? phy.displayTunnelRate,
                 "usb2Transport": phy.usb2Transport,
                 "displayUsingAllLanes": port.displayIsUsingAllLanes,
@@ -239,6 +239,7 @@ enum JSONOutput {
                 "pixelWidth": display.pixelWidth,
                 "pixelHeight": display.pixelHeight,
                 "refreshHz": display.refreshHz,
+                "backingScaled": display.hasBackingScale ? true : nil,
                 "minimumGbpsUncompressed": display.minimumGbps,
                 "compression": port.displayCompression,
             ])
@@ -252,9 +253,12 @@ enum JSONOutput {
                     "name": link.productName,
                     "manufacturer": link.manufacturer,
                     "linkRate": link.linkRate,
+                    "lanes": link.laneCount,
+                    "linkGbps": link.linkGbps,
                     "connector": link.connector,
                     "tunnelled": link.isTunnelled,
                     "mode": link.mode?.modeSummary,
+                    "compression": link.compressionVerdict,
                 ])
             }
         }

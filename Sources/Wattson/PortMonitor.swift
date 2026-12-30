@@ -398,13 +398,41 @@ struct PortInfo: Identifiable, Hashable {
     /// unambiguity rule: the controller states the port outright.
     var displayLinks: [DisplayLink] = []
 
+    /// Active DisplayPort link capacity for this port.
+    ///
+    /// Prefers `IOPortTransportStateDisplayPort` (`displayLinks`), which
+    /// reports the actual trained DisplayPort lane count (1, 2 or 4) for both
+    /// native and tunnelled streams. Falls back to `AppleTypeCPhy`'s per-lane
+    /// rate only when no transport state answered, without guessing a lane count.
+    var displayLinkSummary: String? {
+        let summaries = displayLinks.compactMap(\.bandwidthSummary)
+        if summaries.count == 1 { return summaries[0] }
+        if summaries.count > 1 {
+            return displayLinks.compactMap { link -> String? in
+                guard let bandwidth = link.bandwidthSummary else { return nil }
+                return link.productName.map { "\($0): \(bandwidth)" } ?? bandwidth
+            }.joined(separator: " · ")
+        }
+        return phy?.displaySummary
+    }
+
     /// The picture is being compressed to fit the link it negotiated.
     ///
     /// Stated only from the one-way inference: a mode whose uncompressed floor
-    /// exceeds the link's capacity, which is nonetheless being displayed, is
-    /// being compressed. Nothing is ever said about a mode that appears to fit.
+    /// exceeds the link's trained capacity (`LaneCount` × link rate), which is
+    /// nonetheless being displayed, is being compressed. Nothing is ever said
+    /// about a mode that appears to fit.
     var displayCompression: String? {
-        guard let display, let gbps = phy?.displayGbps else { return nil }
+        let verdicts = displayLinks.compactMap(\.compressionVerdict)
+        if !verdicts.isEmpty { return verdicts.joined(separator: " ") }
+        // Fallback when a sole external monitor published no EDID serial, so
+        // `joinModes` left `link.mode` nil even though both ends are unique.
+        // Refuse conflicting non-zero serials (e.g. stale state mid-hotplug).
+        guard displayLinks.count == 1,
+              let gbps = displayLinks[0].linkGbps,
+              let display,
+              (displayLinks[0].serial ?? 0) == 0 || (display.serial ?? 0) == 0
+        else { return nil }
         return display.compressionVerdict(linkGbps: gbps)
     }
 
@@ -785,29 +813,28 @@ enum PortMonitor {
             ports.append(port)
         }
 
-        // Attribute the one external display to the one port carrying
-        // DisplayPort, and only then. Two displays, or two ports with lanes
-        // assigned, and there is nothing here that says which goes with which
-        // — the same rule PowerAttribution follows for measured VBUS.
         let displays = DisplayMonitor.read()
-        // Gated on `isConnected`: AppleTypeCPhy keeps reporting its last lane
-        // assignment on an idle port, so an empty port must never claim a screen.
-        let carrying = ports.indices.filter {
-            ports[$0].isConnected && ports[$0].phy?.displayGbps != nil
-        }
-        if carrying.count == 1, let display = DisplayMonitor.soleExternal(from: displays) {
-            ports[carrying[0]].display = display
-        }
 
-        // The controller's own account, which needs no such rule: it names the
-        // port each display arrived on. Kept alongside rather than replacing
-        // the above, because the two answer different questions — this one says
-        // nothing about the mode being scanned out except where a serial
-        // matched one.
+        // The controller's own account: it names the port each display arrived
+        // on, its trained lane count, and its per-lane rate.
         let links = DisplayLinkMonitor.joinModes(DisplayLinkMonitor.read(), displays: displays)
         for index in ports.indices where ports[index].kind == .usbC && ports[index].isConnected {
             guard let number = ports[index].number else { continue }
             ports[index].displayLinks = links.filter { $0.portNumber == number && $0.isActive }
+        }
+
+        // Attribute the sole external display to the sole connected port
+        // carrying DisplayPort, as a fallback for monitors that publish no EDID
+        // serial for `joinModes` to key on. Gated on `isConnected` because
+        // `AppleTypeCPhy` keeps reporting its last lane assignment when idle.
+        let carrying = ports.indices.filter {
+            ports[$0].isConnected && (
+                !ports[$0].displayLinks.isEmpty
+                || ports[$0].phy?.activeLanes.contains { $0.transport == "DisplayPort" } == true
+            )
+        }
+        if carrying.count == 1, let display = DisplayMonitor.soleExternal(from: displays) {
+            ports[carrying[0]].display = display
         }
 
         // Connected ports first, then by name, so the interesting one is on top.

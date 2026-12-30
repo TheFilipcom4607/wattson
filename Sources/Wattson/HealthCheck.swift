@@ -99,6 +99,7 @@ enum HealthCheck {
         say("portStats.controllers", "\(PortStatsMonitor.readControllers().count)")
         say("portStats.usbPorts", "\(PortStatsMonitor.readUSBPorts().count)")
         say("displays.active", "\(DisplayMonitor.read().count)")
+        say("displays.timings", "\(DisplayMonitor.readTimings().count)")
         say("displays.links", "\(DisplayLinkMonitor.read().count)")
         say("volumes.onUSB", "\(VolumeMonitor().read().count)")
 

@@ -58,7 +58,7 @@ struct PhyLink: Hashable {
     /// of the controller's own string rather than mapped from a table — the
     /// string already carries both, and parsing it cannot invent a rate the
     /// hardware did not report.
-    private static func rate(_ text: String?) -> (perLane: Double, name: String)? {
+    static func parseRate(_ text: String?) -> (perLane: Double, name: String)? {
         guard let text else { return nil }
         // Leading number, however many digits and decimals it has. Foundation's
         // Scanner is shadowed here by the app's own device Scanner.
@@ -70,29 +70,21 @@ struct PhyLink: Hashable {
         return (value, String(text[text.index(after: open)..<close]))
     }
 
-    /// What the display link adds up to across the lanes carrying it.
+    /// The per-lane DisplayPort clock rate reported by the PHY.
     ///
-    /// Only counts lanes actually assigned to DisplayPort: the rate is stated
-    /// per lane, so multiplying by a lane count that includes a lane doing
-    /// something else would report bandwidth that does not exist.
+    /// Deliberately per-lane only and never multiplied by `AppleTypeCPhyLane`.
+    /// The PHY lists the connector's two bidirectional USB-C SuperSpeed lane
+    /// pairs (`Lane 0`, `Lane 1`), whereas DisplayPort lanes are unidirectional
+    /// — one PHY pair carries up to two DisplayPort lanes and both pairs carry
+    /// up to four, and a link can also train down to fewer lanes than the PHY
+    /// pairs allocated to it. Multiplying by the PHY entry count understated
+    /// every DisplayPort alt-mode link by half (#5). The actual trained lane
+    /// count lives on `IOPortTransportStateDisplayPort` (`DisplayLink`).
     var displaySummary: String? {
-        guard let rate = Self.rate(displayLinkRate) ?? Self.rate(displayTunnelRate) else { return nil }
-        let lanes = activeLanes.filter { $0.transport == "DisplayPort" }.count
+        guard let rate = Self.parseRate(displayLinkRate) ?? Self.parseRate(displayTunnelRate)
+        else { return nil }
         let suffix = rate.name.isEmpty ? "" : " \(rate.name)"
-        guard lanes > 0 else {
-            return String(format: "%.2f Gbps per lane%@", rate.perLane, suffix)
-        }
-        return String(format: "%.1f Gbps over %d lane%@%@",
-                      rate.perLane * Double(lanes), lanes, lanes == 1 ? "" : "s", suffix)
-    }
-
-    /// The display link's total capacity in gigabits per second, across the
-    /// lanes actually carrying it. Nil when no display is on these lanes.
-    var displayGbps: Double? {
-        guard let rate = Self.rate(displayLinkRate) ?? Self.rate(displayTunnelRate) else { return nil }
-        let lanes = activeLanes.filter { $0.transport == "DisplayPort" }.count
-        guard lanes > 0 else { return nil }
-        return rate.perLane * Double(lanes)
+        return String(format: "%.2f Gbps per lane%@", rate.perLane, suffix)
     }
 
     /// The consequence worth stating outright.

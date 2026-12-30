@@ -239,7 +239,7 @@ enum Entry {
             if let lanes = port.phy?.laneSummary, port.isConnected {
                 print("   Lanes:       \(lanes)")
             }
-            if let display = port.phy?.displaySummary, port.isConnected {
+            if port.displayLinks.isEmpty, let display = port.displayLinkSummary, port.isConnected {
                 print("   Display:     \(display)")
             }
             if let display = port.display {
