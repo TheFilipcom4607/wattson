@@ -379,6 +379,16 @@ Several facts about undocumented Apple interfaces were first worked out in
 [whatport](https://github.com/darrylmorley/whatport), both MIT-licensed, and
 the doc comments in the source say where.
 
+## Star History
+
+<a href="https://www.star-history.com/?repos=thefilipcom4607%2Fwattson&type=date&legend=bottom-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=thefilipcom4607/wattson&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=thefilipcom4607/wattson&type=date&legend=bottom-right" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=thefilipcom4607/wattson&type=date&legend=bottom-right" />
+ </picture>
+</a>
+
 ## Licence
 
 [MIT](LICENSE).
