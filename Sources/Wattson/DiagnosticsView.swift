@@ -15,6 +15,9 @@ struct DiagnosticTarget: Identifiable, Hashable {
     let kind: Kind
     let title: String
     let subtitle: String
+    /// `title` in English, where it is Wattson's wording rather than the
+    /// device's own name. The report is read by whoever maintains this.
+    var reportTitle: String?
 
     @MainActor
     static func available(in model: DeviceModel) -> [DiagnosticTarget] {
@@ -23,8 +26,9 @@ struct DiagnosticTarget: Identifiable, Hashable {
             .map {
                 DiagnosticTarget(
                     id: "port:\($0.id)", kind: .cable,
-                    title: "Cable / connection on \($0.name)",
-                    subtitle: $0.attachedHeadline
+                    title: String(localized: "Cable / connection on \($0.localizedName)"),
+                    subtitle: $0.attachedHeadline,
+                    reportTitle: "Cable / connection on \($0.name)"
                 )
             }
 
@@ -34,7 +38,7 @@ struct DiagnosticTarget: Identifiable, Hashable {
                 DiagnosticTarget(
                     id: "device:\(row.node.id)", kind: .device,
                     title: row.node.name,
-                    subtitle: [row.node.kind == .thunderbolt ? "Thunderbolt" : "USB", row.node.subtitle]
+                    subtitle: [row.node.kind == .thunderbolt ? L10n.hardware("Thunderbolt") : "USB", row.node.subtitle]
                         .compactMap { $0 }
                         .joined(separator: " · ")
                 )
@@ -100,7 +104,9 @@ struct DiagnosticsView: View {
                         .foregroundStyle(.tertiary)
                     Picker("Connected item", selection: $state.selectedID) {
                         ForEach(targets) { target in
-                            Text(target.title + (target.subtitle.isEmpty ? "" : " — \(target.subtitle)"))
+                            Text(target.subtitle.isEmpty
+                                ? target.title
+                                : String(localized: "\(target.title) — \(target.subtitle)"))
                                 .tag(target.id)
                         }
                     }
@@ -172,15 +178,15 @@ struct DiagnosticsView: View {
 
     private func save(report: String, suggestedName: String) {
         let panel = NSSavePanel()
-        panel.title = "Save Wattson Diagnostic"
-        panel.message = "Save this text report to share with Wattson's developer."
+        panel.title = String(localized: "Save Wattson Diagnostic")
+        panel.message = String(localized: "Save this text report to share with Wattson's developer.")
         panel.nameFieldStringValue = DiagnosticReport.fileName(for: suggestedName)
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
 
         let response = panel.runModal()
         guard response == .OK, let url = panel.url else {
-            state.outcome = "Capture collected but not saved."
+            state.outcome = String(localized: "Capture collected but not saved.")
             return
         }
         do {
@@ -191,7 +197,7 @@ struct DiagnosticsView: View {
             state.outcome = nil
             dismiss()
         } catch {
-            state.outcome = "Could not save the report: \(error.localizedDescription)"
+            state.outcome = String(localized: "Could not save the report: \(error.localizedDescription)")
         }
     }
 }
@@ -212,7 +218,7 @@ final class DiagnosticsWindowController: NSObject, NSWindowDelegate {
             let hosting = makeHosting(model: model)
             let window = NSWindow(contentViewController: hosting)
             window.styleMask = [.titled, .closable]
-            window.title = "Capture Device Diagnostic"
+            window.title = String(localized: "Capture Device Diagnostic")
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.center()

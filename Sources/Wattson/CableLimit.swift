@@ -95,12 +95,15 @@ struct CableLimit: Hashable {
     var summary: String {
         switch evidence {
         case .chip:
-            return String(format: "This cable is capping power at %.0f W: its chip rates it for "
-                          + "%.0f A, and this Mac can take more", watts, amps)
+            return String(format: String(localized: """
+                This cable is capping power at %.0f W: its chip rates it for \
+                %.0f A, and this Mac can take more
+                """), watts, amps)
         case .sameCharger(let best):
-            return String(format: "This cable is capping power at %.0f W: this charger has "
-                          + "offered %.0f W before, and offers %.0f A through this cable",
-                          watts, best, amps)
+            return String(format: String(localized: """
+                This cable is capping power at %.0f W: this charger has \
+                offered %.0f W before, and offers %.0f A through this cable
+                """), watts, best, amps)
         }
     }
 
@@ -109,17 +112,20 @@ struct CableLimit: Hashable {
     var caveat: String {
         switch evidence {
         case .chip:
-            return String(format: "Whether the charger has more to give cannot be seen from here: "
-                          + "through a cable not marked for 5 A a charger offers no more than "
-                          + "%.0f A, so a larger charger's offer stops at the same %.0f W.",
-                          amps, watts)
+            return String(format: String(localized: """
+                Whether the charger has more to give cannot be seen from here: \
+                through a cable not marked for 5 A a charger offers no more than \
+                %.0f A, so a larger charger's offer stops at the same %.0f W.
+                """), amps, watts)
         case .sameCharger:
             // "More again", not "the 140 W again": a 140 W offer is EPR, and
             // over USB-C to a Mac that does not take EPR the most a 5 A cable
             // gets back is 100 W.
-            return String(format: "A charger offers no more than %.0f A through a cable it cannot "
-                          + "confirm for 5 A. A cable whose chip declares 5 A should let it "
-                          + "offer more again.", amps)
+            return String(format: String(localized: """
+                A charger offers no more than %.0f A through a cable it cannot \
+                confirm for 5 A. A cable whose chip declares 5 A should let it \
+                offer more again.
+                """), amps)
         }
     }
 

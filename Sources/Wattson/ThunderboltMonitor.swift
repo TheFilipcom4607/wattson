@@ -61,7 +61,12 @@ struct ThunderboltLink: Identifiable, Hashable {
     /// like. Reporting that as an achieved link would invent a connection.
     var achievedLabel: String? {
         guard let gbps = achievedGbps, let lanes = currentWidth else { return nil }
-        return String(format: "%.0f Gbps (%d lane%@)", gbps, lanes, lanes == 1 ? "" : "s")
+        return String(
+            format: lanes == 1
+                ? String(localized: "%.0f Gbps (%d lane)")
+                : String(localized: "%.0f Gbps (%d lanes)"),
+            gbps, lanes
+        )
     }
 
     /// The same figure as a number, for anything that has to compare it rather

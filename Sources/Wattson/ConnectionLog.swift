@@ -8,8 +8,8 @@ struct ConnectionEvent: Codable, Identifiable, Hashable {
 
         var label: String {
             switch self {
-            case .connected: return "Connected"
-            case .disconnected: return "Disconnected"
+            case .connected: return String(localized: "Connected")
+            case .disconnected: return String(localized: "Disconnected")
             }
         }
     }

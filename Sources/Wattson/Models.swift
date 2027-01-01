@@ -19,6 +19,7 @@ struct DeviceNode: Identifiable, Hashable {
     var name: String
     var kind: Kind
     /// What the thing does: "Hub", "Storage", "Ethernet", ...
+    /// English, always: it is matched on and exported. `typeName` is for show.
     var typeLabel: String?
     /// Human readable link speeds. A Thunderbolt device can expose several.
     var speeds: [String] = []
@@ -114,9 +115,9 @@ struct DeviceNode: Identifiable, Hashable {
     var hubBudgetSummary: String? {
         guard let pool = hubBudgetMilliamps else { return nil }
         guard let granted = grantedDownstreamMilliamps else {
-            return String(format: "%.0f mA to hand out — nothing here states its draw", pool)
+            return String(format: String(localized: "%.0f mA to hand out — nothing here states its draw"), pool)
         }
-        return String(format: "%.0f of %.0f mA granted", granted, pool)
+        return String(format: String(localized: "%.0f of %.0f mA granted"), granted, pool)
     }
 
     /// Set only where the device asked for more than the bus was willing to
@@ -125,7 +126,7 @@ struct DeviceNode: Identifiable, Hashable {
         guard let requested = requestedMilliamps, let granted = milliamps,
               requested > granted + 1
         else { return nil }
-        return String(format: "%.0f mA asked for, %.0f mA granted", requested, granted)
+        return String(format: String(localized: "%.0f mA asked for, %.0f mA granted"), requested, granted)
     }
 
     /// "2109:0817" — the pair that names a model, as everyone writes it.
@@ -141,9 +142,12 @@ struct DeviceNode: Identifiable, Hashable {
             + children.flatMap { $0.flattenedRows(depth: depth + 1) }
     }
 
+    /// `typeLabel` in the reader's language.
+    var typeName: String? { typeLabel.map(L10n.hardware) }
+
     /// A compact one-liner, e.g. "Hub · USB 2.0".
     var subtitle: String? {
-        [typeLabel, version].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
+        [typeName, version].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
     }
 
     /// "480 Mbps" — the negotiated rate, which is the number people compare.
@@ -189,22 +193,22 @@ struct DeviceNode: Identifiable, Hashable {
         // The subtitle carries the bare rate; this is the descriptive form,
         // and the only place a Thunderbolt device's several speeds all show.
         if !speeds.isEmpty {
-            rows.append(("Speed", speeds.joined(separator: ", ")))
+            rows.append((String(localized: "Speed"), speeds.joined(separator: L10n.listSeparator)))
         }
         if let version {
-            rows.append(("Version", version))
+            rows.append((String(localized: "Version"), version))
         }
         if measuredWatts == nil, let budget = budgetSummary {
-            rows.append(("Budget", budget))
+            rows.append((String(localized: "Budget"), budget))
         }
         if includeVendor, let vendor, !vendor.isEmpty {
-            rows.append(("Vendor", vendor))
+            rows.append((String(localized: "Vendor"), vendor))
         }
         if let usbIDs {
             rows.append(("VID/PID", usbIDs))
         }
         if let serial, !serial.isEmpty {
-            rows.append(("Serial", serial.middleTruncated(to: 28)))
+            rows.append((String(localized: "Serial"), serial.middleTruncated(to: 28)))
         }
         return rows
     }
@@ -214,9 +218,9 @@ struct DeviceNode: Identifiable, Hashable {
     var budgetSummary: String? {
         guard let watts else { return nil }
         guard let milliamps else {
-            return String(format: "%.1f W allocated, not measured", watts)
+            return String(format: String(localized: "%.1f W allocated, not measured"), watts)
         }
-        return String(format: "%.0f mA at 5 V (%.1f W allocated, not measured)", milliamps, watts)
+        return String(format: String(localized: "%.0f mA at 5 V (%.1f W allocated, not measured)"), milliamps, watts)
     }
 
     /// The expanded inspector for a tree row, ordered so the power answer comes
@@ -227,46 +231,46 @@ struct DeviceNode: Identifiable, Hashable {
 
         var power: [(label: String, value: String)] = []
         if let measuredWatts {
-            power.append(("Measured", String(format: "%.2f W on this port", measuredWatts)))
+            power.append((String(localized: "Measured"), String(format: String(localized: "%.2f W on this port"), measuredWatts)))
         }
         if let watts {
-            let allocation = milliamps.map { String(format: "%.0f mA at 5 V (%.1f W)", $0, watts) }
+            let allocation = milliamps.map { String(format: String(localized: "%.0f mA at 5 V (%.1f W)"), $0, watts) }
                 ?? String(format: "%.1f W", watts)
-            power.append(("Allocated", allocation))
+            power.append((String(localized: "Allocated"), allocation))
         }
         if let underfed = underfedSummary {
-            power.append(("Shortfall", underfed))
+            power.append((String(localized: "Shortfall"), underfed))
         }
         if let budget = hubBudgetSummary {
-            power.append(("Hands out", budget))
+            power.append((String(localized: "Hands out"), budget))
         }
         if power.isEmpty {
-            power.append(("Power", "Not reported"))
+            power.append((String(localized: "Power"), String(localized: "Not reported")))
         }
-        sections.append(DeviceSection(title: "Power", rows: power))
+        sections.append(DeviceSection(title: String(localized: "Power"), rows: power))
 
         var link: [(label: String, value: String)] = []
-        if !speeds.isEmpty { link.append(("Speed", speeds.joined(separator: ", "))) }
-        if let version { link.append(("Version", version)) }
+        if !speeds.isEmpty { link.append((String(localized: "Speed"), speeds.joined(separator: L10n.listSeparator))) }
+        if let version { link.append((String(localized: "Version"), version)) }
         if let altMode {
             // A billboard device exists only to say this, so without it the row
             // is a mystery entry named "BILLBOARD".
             let stated = altModeVersion.map { "\(altMode) (Billboard \($0))" } ?? altMode
-            link.append(("Alt mode", stated))
+            link.append((String(localized: "Alt mode"), stated))
         }
-        if let altModeFailure { link.append(("Alt mode", altModeFailure)) }
+        if let altModeFailure { link.append((String(localized: "Alt mode"), altModeFailure)) }
         // The row that answers the question somebody opened this for. Present
         // only when the device declared a link it did not get.
-        if let linkVerdict { link.append(("Slower than declared", linkVerdict.summary)) }
-        if !link.isEmpty { sections.append(DeviceSection(title: "Link", rows: link)) }
+        if let linkVerdict { link.append((String(localized: "Slower than declared"), linkVerdict.summary)) }
+        if !link.isEmpty { sections.append(DeviceSection(title: String(localized: "Link"), rows: link)) }
 
         var identity: [(label: String, value: String)] = []
-        if let vendor, !vendor.isEmpty { identity.append(("Vendor", vendor)) }
+        if let vendor, !vendor.isEmpty { identity.append((String(localized: "Vendor"), vendor)) }
         if let usbIDs { identity.append(("VID/PID", usbIDs)) }
         if let serial, !serial.isEmpty {
-            identity.append(("Serial", serial.middleTruncated(to: 28)))
+            identity.append((String(localized: "Serial"), serial.middleTruncated(to: 28)))
         }
-        if !identity.isEmpty { sections.append(DeviceSection(title: "Identity", rows: identity)) }
+        if !identity.isEmpty { sections.append(DeviceSection(title: String(localized: "Identity"), rows: identity)) }
 
         return sections
     }
@@ -274,30 +278,31 @@ struct DeviceNode: Identifiable, Hashable {
     func detailLines(includeVendor: Bool = true) -> [String] {
         var lines: [String] = []
         if !speeds.isEmpty {
-            lines.append("Speed: " + speeds.joined(separator: ", "))
+            lines.append(String(localized: "Speed: \(speeds.joined(separator: L10n.listSeparator))"))
         }
         if let measuredWatts {
-            lines.append(String(format: "Power: %.2f W measured", measuredWatts))
+            lines.append(String(format: String(localized: "Power: %.2f W measured"), measuredWatts))
         } else if let watts {
-            let allocation = milliamps.map { String(format: "%.0f mA at 5 V, ", $0) } ?? ""
-            lines.append(String(format: "Power: %@%.1f W allocated (not measured)", allocation, watts))
+            lines.append(milliamps.map {
+                String(format: String(localized: "Power: %.0f mA at 5 V, %.1f W allocated (not measured)"), $0, watts)
+            } ?? String(format: String(localized: "Power: %.1f W allocated (not measured)"), watts))
         }
         if includeVendor, let vendor, !vendor.isEmpty {
-            lines.append("Vendor: " + vendor)
+            lines.append(String(localized: "Vendor: \(vendor)"))
         }
         if let usbIDs {
             lines.append("VID/PID: " + usbIDs)
         }
         if let serial, !serial.isEmpty {
-            lines.append("Serial: " + serial)
+            lines.append(String(localized: "Serial: \(serial)"))
         }
         // Last, and only when there is one: this is the line that explains a
         // dock whose display output does nothing.
         if let altModeFailure {
-            lines.append("Alt mode: " + altModeFailure)
+            lines.append(String(localized: "Alt mode: \(altModeFailure)"))
         }
         if let linkVerdict {
-            lines.append("Link: " + linkVerdict.summary)
+            lines.append(String(localized: "Link: \(linkVerdict.summary)"))
         }
         return lines
     }
@@ -408,12 +413,12 @@ struct ScanResult {
 enum SpeedFormat {
     /// Negotiated USB link rates, in Mbit/s.
     private static let usbRates: [(mbps: Double, label: String)] = [
-        (1.5, "Low Speed (1.5 Mbps)"),
-        (12, "Full Speed (12 Mbps)"),
-        (480, "High Speed (480 Mbps)"),
-        (5000, "Super Speed (5 Gbps)"),
-        (10_000, "Super Speed+ (10 Gbps)"),
-        (20_000, "Super Speed+ (20 Gbps)"),
+        (1.5, String(localized: "Low Speed (1.5 Mbps)")),
+        (12, String(localized: "Full Speed (12 Mbps)")),
+        (480, String(localized: "High Speed (480 Mbps)")),
+        (5000, String(localized: "Super Speed (5 Gbps)")),
+        (10_000, String(localized: "Super Speed+ (10 Gbps)")),
+        (20_000, String(localized: "Super Speed+ (20 Gbps)")),
         (40_000, "USB4 (40 Gbps)")
     ]
 
@@ -448,9 +453,9 @@ enum SpeedFormat {
         }
 
         switch mbps {
-        case 40_000...: return ("Thunderbolt 4 (40 Gbps)", mbps)
-        case 20_000..<40_000: return ("Thunderbolt 3 (20 Gbps)", mbps)
-        case 10_000..<20_000: return ("Thunderbolt 1 (10 Gbps)", mbps)
+        case 40_000...: return (String(localized: "Thunderbolt 4 (40 Gbps)"), mbps)
+        case 20_000..<40_000: return (String(localized: "Thunderbolt 3 (20 Gbps)"), mbps)
+        case 10_000..<20_000: return (String(localized: "Thunderbolt 1 (10 Gbps)"), mbps)
         default: return (raw, mbps)
         }
     }

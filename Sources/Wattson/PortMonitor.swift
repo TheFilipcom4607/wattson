@@ -93,15 +93,15 @@ struct CableEMarker: Hashable {
         guard let vdo = cableVDO else { return nil }
         let knowsUSB4 = (specificationRevision ?? 0) >= 3
         switch vdo & 0b111 {
-        case 0b000: return ("USB 2.0 — 480 Mbps", 0.48, nil)
-        case 0b001: return ("USB 3.2 Gen 1 — 5 Gbps", 5, nil)
+        case 0b000: return (String(localized: "USB 2.0 — 480 Mbps"), 0.48, nil)
+        case 0b001: return (String(localized: "USB 3.2 Gen 1 — 5 Gbps"), 5, nil)
         case 0b010: return knowsUSB4
-            ? ("USB 3.2 Gen 2 — 10 Gbps, or 20 Gbps as USB4 Gen 2", 10, 20)
-            : ("USB 3.2 Gen 2 — 10 Gbps", 10, nil)
+            ? (String(localized: "USB 3.2 Gen 2 — 10 Gbps, or 20 Gbps as USB4 Gen 2"), 10, 20)
+            : (String(localized: "USB 3.2 Gen 2 — 10 Gbps"), 10, nil)
         case 0b011: return knowsUSB4
-            ? ("USB 3.2 Gen 2 — 10 Gbps, or 40 Gbps as USB4 Gen 3", 10, 40)
-            : ("USB4 Gen 2×2 — 20 Gbps", 20, nil)
-        case 0b100: return ("USB 3.2 Gen 2 — 10 Gbps, or 80 Gbps as USB4 Gen 4", 10, 80)
+            ? (String(localized: "USB 3.2 Gen 2 — 10 Gbps, or 40 Gbps as USB4 Gen 3"), 10, 40)
+            : (String(localized: "USB4 Gen 2×2 — 20 Gbps"), 20, nil)
+        case 0b100: return (String(localized: "USB 3.2 Gen 2 — 10 Gbps, or 80 Gbps as USB4 Gen 4"), 10, 80)
         default: return nil
         }
     }
@@ -227,10 +227,10 @@ struct LiquidDetection: Hashable {
     var summary: String? {
         guard isNoteworthy else { return nil }
         if detected && mitigationsActive {
-            return "Liquid detected — this port is being held down"
+            return String(localized: "Liquid detected — this port is being held down")
         }
-        if detected { return "Liquid detected in this port" }
-        return "This port is being held down by liquid mitigation"
+        if detected { return String(localized: "Liquid detected in this port") }
+        return String(localized: "This port is being held down by liquid mitigation")
     }
 }
 
@@ -277,7 +277,10 @@ struct PortInfo: Identifiable, Hashable {
     /// Falls back to the name so two ports that both report no number cannot
     /// collide — duplicate ids inside a ForEach misrender silently.
     var id: String { "\(kind.rawValue)-\(number.map(String.init) ?? name)" }
+    /// English, always: it is compared, sorted on and exported.
+    /// `localizedName` is for show.
     var name: String
+    var localizedName: String { L10n.hardware(name) }
     var kind: Kind = .other
     /// Port number as AppleHPM reports it; unique only within a kind.
     var number: Int?
@@ -489,16 +492,16 @@ struct PortInfo: Identifiable, Hashable {
         // voluntary, most cables skip it, and the absence of an XID says
         // nothing whatsoever about whether a cable is any good.
         if let xid = emarker.certificationXID {
-            notes.append(String(format: "Carries a USB-IF certification ID (XID 0x%04X)", xid))
+            notes.append(String(format: String(localized: "Carries a USB-IF certification ID (XID 0x%04X)"), xid))
         }
         if emarker.hasZeroedVendorID {
-            notes.append("The chip answered but published no vendor ID — common on budget cables")
+            notes.append(String(localized: "The chip answered but published no vendor ID — common on budget cables"))
         }
         // Being run above its own declared rating. One-way: over the rating is
         // proof, at or under it proves nothing.
         if let watts = negotiatedWatts, let rating = emarker.maxWatts, watts > rating * 1.05 {
             notes.append(String(
-                format: "Carrying %.0f W over a cable its own chip rates at %.0f W", watts, rating))
+                format: String(localized: "Carrying %.0f W over a cable its own chip rates at %.0f W"), watts, rating))
         }
         // Two readings disagreeing. Both are stated rather than one being
         // picked: an active cable under-declaring itself is a known shape, and
@@ -509,7 +512,7 @@ struct PortInfo: Identifiable, Hashable {
         // alone would report one.
         if let achieved = achievedGbps, let claimed = emarker.maximumGbps, achieved > claimed * 1.05 {
             notes.append(String(
-                format: "The link came up at %.0f Gbps; the chip claims %.0f Gbps", achieved, claimed))
+                format: String(localized: "The link came up at %.0f Gbps; the chip claims %.0f Gbps"), achieved, claimed))
         }
         return notes
     }
@@ -536,13 +539,15 @@ struct PortInfo: Identifiable, Hashable {
     /// panel said "Cable only — nothing negotiated" over a port measurably
     /// pushing 5.1 W into a pair of headphones.
     var attachedHeadline: String {
-        if kind == .magSafe { return "MagSafe 3 power cable" }
+        if kind == .magSafe { return String(localized: "MagSafe 3 power cable") }
         switch (carriesData, negotiated != nil) {
-        case (true, true): return "Device + power source"
-        case (true, false): return isSourcing ? "Data device, drawing power" : "Data device"
-        case (false, true): return "Power source"
+        case (true, true): return String(localized: "Device + power source")
+        case (true, false): return isSourcing ? String(localized: "Data device, drawing power") : String(localized: "Data device")
+        case (false, true): return String(localized: "Power source")
         case (false, false):
-            return isSourcing ? "Drawing power — no data link" : "Cable only — nothing negotiated"
+            return isSourcing
+                ? String(localized: "Drawing power — no data link")
+                : String(localized: "Cable only — nothing negotiated")
         }
     }
 
@@ -564,21 +569,21 @@ struct PortInfo: Identifiable, Hashable {
         // nobody established. See `emarkerSilence`.
         var parts: [String] = []
         if isOpticalCable {
-            parts.append("Optical")
+            parts.append(String(localized: "Optical"))
         } else if isActiveCable {
-            parts.append("Active")
+            parts.append(String(localized: "Active"))
         } else if emarker != nil || hasPDContract {
-            parts.append("Passive")
+            parts.append(String(localized: "Passive"))
         } else {
-            parts.append("Not interrogated")
+            parts.append(String(localized: "Not interrogated"))
         }
         if let emarker {
             if emarker.contentsWithheld {
-                parts.append("has an e-marker")
+                parts.append(String(localized: "has an e-marker"))
             } else if let speed = emarker.usbSpeed {
                 parts.append(speed)
             } else {
-                parts.append("e-marker read")
+                parts.append(String(localized: "e-marker read"))
             }
         }
         return parts.joined(separator: " · ")
@@ -623,7 +628,7 @@ struct PortInfo: Identifiable, Hashable {
     var cableCapability: String {
         if let speed = emarker?.usbSpeed { return speed }
         if let best = TransportName.best(transportsActive.filter { $0 != "CC" }) { return best }
-        return "Not established"
+        return String(localized: "Not established")
     }
 
     /// What the cable is certified to carry.
@@ -644,11 +649,11 @@ struct PortInfo: Identifiable, Hashable {
     var currentRating: String {
         if let amps = emarker?.maxAmps {
             if let watts = emarker?.maxWatts {
-                return String(format: "%.0f A / %.0f W — from the cable's chip", amps, watts)
+                return String(format: String(localized: "%.0f A / %.0f W — from the cable's chip"), amps, watts)
             }
-            return String(format: "%.0f A — from the cable's chip", amps)
+            return String(format: String(localized: "%.0f A — from the cable's chip"), amps)
         }
-        if isFiveAmpRated { return "e-marked for 5 A (100 W+)" }
+        if isFiveAmpRated { return String(localized: "e-marked for 5 A (100 W+)") }
 
         // Everything below is the absence of a reading, and says so. Which
         // absence it is happens to be the useful part: it tells you whether
@@ -659,12 +664,14 @@ struct PortInfo: Identifiable, Hashable {
         // charger attached" here read as a contradiction whenever a charger was
         // plugged into the *other* port.
         if negotiated == nil {
-            return isSourcing ? "n/a — this Mac is the source" : "Unknown — nothing negotiated"
+            return isSourcing
+                ? String(localized: "n/a — this Mac is the source")
+                : String(localized: "Unknown — nothing negotiated")
         }
         // SOP' rides on the PD protocol. A source advertising a current over
         // the CC line never opens one, so the cable is never interrogated.
         if !hasPDContract {
-            return "Unknown — Type-C current only, so the cable was never asked"
+            return String(localized: "Unknown — Type-C current only, so the cable was never asked")
         }
         // Three different silences, kept apart because they mean different
         // things to whoever is deciding whether a capture here is worth taking.
@@ -672,38 +679,42 @@ struct PortInfo: Identifiable, Hashable {
         // the hardware: "nothing answered" is not the same claim as "this cable
         // has no chip in it", and only the first of those was witnessed.
         guard let emarker else {
-            return "Unknown — no e-marker answered on this cable"
+            return String(localized: "Unknown — no e-marker answered on this cable")
         }
         guard !emarker.contentsWithheld else {
-            return "Unknown — the e-marker answered with nothing"
+            return String(localized: "Unknown — the e-marker answered with nothing")
         }
-        return "Unknown — the chip answered without stating a current"
+        return String(localized: "Unknown — the chip answered without stating a current")
     }
 
 
     var activeSummary: String {
         let data = transportsActive.filter { $0 != "CC" }
         if data.isEmpty {
-            return isConnected ? "Power/config only — no data link" : "Nothing connected"
+            return isConnected
+                ? String(localized: "Power/config only — no data link")
+                : String(localized: "Nothing connected")
         }
-        return data.map(TransportName.pretty).joined(separator: ", ")
+        return data.map(TransportName.pretty).joined(separator: L10n.listSeparator)
     }
 
     /// The same fact as `activeSummary`, short enough for a card subtitle.
     var linkSummary: String {
         let data = transportsActive.filter { $0 != "CC" }
-        if data.isEmpty { return isConnected ? "No data link" : "Nothing connected" }
-        return data.map(TransportName.pretty).joined(separator: ", ")
+        if data.isEmpty {
+            return isConnected ? String(localized: "No data link") : String(localized: "Nothing connected")
+        }
+        return data.map(TransportName.pretty).joined(separator: L10n.listSeparator)
     }
 }
 
 enum TransportName {
     static func pretty(_ raw: String) -> String {
         switch raw {
-        case "CC": return "Configuration channel"
+        case "CC": return String(localized: "Configuration channel")
         case "USB2": return "USB 2.0 (480 Mbps)"
-        case "USB3": return "USB 3.x (up to 10 Gbps)"
-        case "CIO": return "Thunderbolt / USB4 (40 Gbps)"
+        case "USB3": return String(localized: "USB 3.x (up to 10 Gbps)")
+        case "CIO": return String(localized: "Thunderbolt / USB4 (40 Gbps)")
         case "DisplayPort": return "DisplayPort"
         default: return raw
         }
@@ -711,8 +722,8 @@ enum TransportName {
 
     /// The fastest thing a port's supported list implies.
     static func best(_ supported: [String]) -> String? {
-        if supported.contains("CIO") { return "Thunderbolt / USB 4 (40 Gbps)" }
-        if supported.contains("USB3") { return "USB 3.x (up to 10 Gbps)" }
+        if supported.contains("CIO") { return String(localized: "Thunderbolt / USB 4 (40 Gbps)") }
+        if supported.contains("USB3") { return String(localized: "USB 3.x (up to 10 Gbps)") }
         if supported.contains("USB2") { return "USB 2.0 (480 Mbps)" }
         return nil
     }

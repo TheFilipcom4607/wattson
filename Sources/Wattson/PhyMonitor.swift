@@ -47,7 +47,8 @@ struct PhyLink: Hashable {
         guard !active.isEmpty else { return nil }
         let transports = Set(active.compactMap(\.transport))
         let count = active.count
-        let noun = count == 1 ? "1 lane" : count == 2 ? "Both lanes" : "\(count) lanes"
+        let noun = count == 1 ? String(localized: "1 lane")
+            : count == 2 ? String(localized: "Both lanes") : String(localized: "\(count) lanes")
         if transports.count == 1, let only = transports.first {
             return "\(noun): \(only)"
         }
@@ -84,7 +85,7 @@ struct PhyLink: Hashable {
         guard let rate = Self.parseRate(displayLinkRate) ?? Self.parseRate(displayTunnelRate)
         else { return nil }
         let suffix = rate.name.isEmpty ? "" : " \(rate.name)"
-        return String(format: "%.2f Gbps per lane%@", rate.perLane, suffix)
+        return String(format: String(localized: "%.2f Gbps per lane%@"), rate.perLane, suffix)
     }
 
     /// The consequence worth stating outright.

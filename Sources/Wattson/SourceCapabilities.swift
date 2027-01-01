@@ -125,17 +125,19 @@ enum SourceOffer: Hashable {
         case .fixed(let mV, let mA):
             return "\(Self.volts(mV)) V \(Self.amps(mA)) A"
         case .variable(let low, let high, let mA):
-            return "Variable \(Self.volts(low))–\(Self.volts(high)) V up to \(Self.amps(mA)) A"
+            return String(localized: "Variable \(Self.volts(low))–\(Self.volts(high)) V up to \(Self.amps(mA)) A")
         case .battery(let low, let high, let mW):
-            return "Battery \(Self.volts(low))–\(Self.volts(high)) V up to \(Self.trimmed(Double(mW) / 1000)) W"
+            return String(localized: """
+                Battery \(Self.volts(low))–\(Self.volts(high)) V up to \(Self.trimmed(Double(mW) / 1000)) W
+                """)
         case .pps(let low, let high, let mA):
-            return "PPS \(Self.volts(low))–\(Self.volts(high)) V up to \(Self.amps(mA)) A"
+            return String(localized: "PPS \(Self.volts(low))–\(Self.volts(high)) V up to \(Self.amps(mA)) A")
         case .eprAVS(let low, let high, let watts):
-            return "AVS \(Self.volts(low))–\(Self.volts(high)) V up to \(watts) W"
+            return String(localized: "AVS \(Self.volts(low))–\(Self.volts(high)) V up to \(watts) W")
         case .sprAVS(let first, let second):
-            if second == 0 { return "AVS 9–15 V up to \(Self.amps(first)) A" }
-            if second == first { return "AVS 9–20 V up to \(Self.amps(first)) A" }
-            return "AVS 9–15 V up to \(Self.amps(first)) A, 15–20 V up to \(Self.amps(second)) A"
+            if second == 0 { return String(localized: "AVS 9–15 V up to \(Self.amps(first)) A") }
+            if second == first { return String(localized: "AVS 9–20 V up to \(Self.amps(first)) A") }
+            return String(localized: "AVS 9–15 V up to \(Self.amps(first)) A, 15–20 V up to \(Self.amps(second)) A")
         }
     }
 

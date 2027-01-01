@@ -19,7 +19,7 @@ struct VolumeInfo: Identifiable, Hashable {
         guard let totalBytes else { return nil }
         let total = Self.format(totalBytes)
         guard let availableBytes else { return total }
-        return "\(Self.format(availableBytes)) free of \(total)"
+        return String(localized: "\(Self.format(availableBytes)) free of \(total)")
     }
 
     /// How full it is, for the bar. Nil when the volume did not report both.
@@ -117,7 +117,7 @@ final class VolumeMonitor {
               let disk = DADiskCreateFromVolumePath(kCFAllocatorDefault, session, volume.url as CFURL),
               let whole = DADiskCopyWholeDisk(disk)
         else {
-            completion("Could not find the disk to eject")
+            completion(String(localized: "Could not find the disk to eject"))
             return
         }
         let request = Unmanaged.passRetained(EjectRequest(completion)).toOpaque()
@@ -139,7 +139,7 @@ private let unmountCallback: DADiskUnmountCallback = { disk, dissenter, context 
     guard let context else { return }
     if let dissenter {
         let request = Unmanaged<EjectRequest>.fromOpaque(context).takeRetainedValue()
-        request.completion(describe(dissenter, fallback: "Could not unmount the disk"))
+        request.completion(describe(dissenter, fallback: String(localized: "Could not unmount the disk")))
         return
     }
     // Unmounted cleanly. Ejecting spins the media down and powers the slot off
@@ -151,7 +151,7 @@ private let ejectCallback: DADiskEjectCallback = { _, dissenter, context in
     guard let context else { return }
     let request = Unmanaged<EjectRequest>.fromOpaque(context).takeRetainedValue()
     request.completion(dissenter.map {
-        describe($0, fallback: "Unmounted, but the drive did not power down")
+        describe($0, fallback: String(localized: "Unmounted, but the drive did not power down"))
     })
 }
 
@@ -163,13 +163,13 @@ private func describe(_ dissenter: DADissenter, fallback: String) -> String {
     }
     let status = DADissenterGetStatus(dissenter)
     if matches(status, kDAReturnBusy) {
-        return "Something is still using it — close any open files and try again"
+        return String(localized: "Something is still using it — close any open files and try again")
     }
     if matches(status, kDAReturnNotPermitted) || matches(status, kDAReturnNotPrivileged) {
-        return "macOS would not allow it"
+        return String(localized: "macOS would not allow it")
     }
     if matches(status, kDAReturnNotMounted) {
-        return "It is not mounted"
+        return String(localized: "It is not mounted")
     }
     return fallback
 }
