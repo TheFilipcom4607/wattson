@@ -1,0 +1,32 @@
+/*
+  Names that are identifiers in the code and labels on the screen, looked up by
+  `L10n.hardware`. They are not literals in a localizable call, so no tool that
+  reads the source will list them. Anything missing here is shown in English.
+*/
+
+/* Device types, from `Scanner.functionLabel`. */
+"Hub" = "集线器";
+"Storage" = "存储设备";
+"Ethernet" = "以太网";
+"Display" = "显示器";
+"Audio" = "音频";
+"Camera" = "相机";
+"Card Reader" = "读卡器";
+"Input" = "输入设备";
+"Serial" = "串行设备";
+"Keyboard" = "键盘";
+"Mouse" = "鼠标";
+"Trackpad" = "触控板";
+"Thunderbolt" = "雷雳";
+
+/* Ports, from `PortMonitor.displayName`. */
+"USB-C (front)" = "USB-C (前)";
+"USB-C (rear)" = "USB-C (后)";
+
+/* What macOS calls a charger that has no name of its own. */
+"PD charger" = "PD 充电器";
+
+/* States in the port controller's own words. */
+"Device" = "设备";
+"Host" = "主机";
+"Authentication Failed" = "身份验证失败";

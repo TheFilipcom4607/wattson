@@ -15,6 +15,8 @@ mkdir -p "${BUNDLE}/Contents/MacOS" "${BUNDLE}/Contents/Resources"
 cp ".build/release/${APP_NAME}" "${BUNDLE}/Contents/MacOS/${APP_NAME}"
 cp "Resources/Info.plist" "${BUNDLE}/Contents/Info.plist"
 [ -f "Resources/AppIcon.icns" ] && cp "Resources/AppIcon.icns" "${BUNDLE}/Contents/Resources/AppIcon.icns"
+# Translations. The English text is in the source itself; see Localization.swift.
+cp -R Resources/*.lproj "${BUNDLE}/Contents/Resources/"
 printf 'APPL????' > "${BUNDLE}/Contents/PkgInfo"
 
 # Ad-hoc signature: enough for a locally built app to run and to hold a login item.

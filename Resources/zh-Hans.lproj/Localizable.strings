@@ -1,0 +1,422 @@
+/*
+  Simplified Chinese. The key is the English text as it appears in the source.
+
+  Wording follows Microsoft's Simplified Chinese localization style guide, in its
+  rules for software: half-width : ? ! ( ) and full-width ，。；、 — a space on the
+  Latin side of a bracket and none on the Chinese side — "你", never "您".
+  https://learn.microsoft.com/globalization/reference/microsoft-style-guides
+  Names of macOS features are the ones macOS itself uses.
+
+  Where the order of the values changes, they are numbered: %1$@, %2$@.
+*/
+
+/* MARK: Punctuation and units */
+
+"list.separator" = "、";
+"clause.separator" = "，";
+"%@ — %@" = "%1$@ · %2$@";
+"%llds" = "%lld 秒";
+"%lld min" = "%lld 分钟";
+"%lld h %lld min" = "%1$lld 小时 %2$lld 分钟";
+
+/* MARK: Main menu */
+
+"About Wattson" = "关于 Wattson";
+"Capture Raw Hardware Data…" = "采集原始硬件数据…";
+"Settings…" = "设置…";
+"Quit Wattson" = "退出 Wattson";
+"Edit" = "编辑";
+"Cut" = "剪切";
+"Copy" = "拷贝";
+"Paste" = "粘贴";
+"Select All" = "全选";
+"Window" = "窗口";
+"Close" = "关闭";
+
+/* MARK: Menu bar title */
+
+"Live wattage" = "实时功率";
+"Battery flow" = "电池充放电功率";
+"Battery level" = "电池电量";
+"Level and flow" = "电量和充放电功率";
+"Level and wattage" = "电量和实时功率";
+"Device count" = "设备数量";
+"Fastest link" = "最快链接速度";
+"Charger offer" = "充电器可提供的功率";
+"Icon only" = "仅图标";
+"1 Device" = "1 台设备";
+"%lld Devices" = "%lld 台设备";
+"No charger" = "未接充电器";
+
+/* Read aloud by VoiceOver. */
+"Battery %lld%%" = "电池电量 %lld%%";
+"Battery %lld%%, Low Power Mode" = "电池电量 %lld%%，低电量模式";
+"Battery %lld percent" = "电池电量 %lld%%";
+", charging" = "，正在充电";
+", Low Power Mode" = "，低电量模式";
+
+/* MARK: Panel, header */
+
+"DRAWING FROM CHARGER" = "正在使用充电器供电";
+"ON BATTERY" = "正在使用电池供电";
+"Rescan now" = "立即重新扫描";
+"Settings" = "设置";
+"holding" = "保持电量";
+"idle" = "闲置";
+"charging" = "正在充电";
+"draining" = "正在放电";
+"%@ to 100%%" = "%@后充至 100%%";
+"%@ left" = "剩余 %@";
+"Accessories" = "配件";
+"Battery" = "电池";
+"%.0f W headroom" = "余量 %.0f W";
+"LAST %@" = "最近 %@";
+"peak %.1f W" = "峰值 %.1f W";
+"Service recommended" = "建议维修";
+"The battery's own gauge has latched a fault." = "电池电量计记录了一项故障。";
+"The charger is holding charge back." = "充电器已暂停为电池充电。";
+"Charging is being limited by temperature." = "受温度影响，充电已受限。";
+
+/* The answer to "Throttling": how hard the processor is being held back. */
+"Throttling" = "降频";
+"throttle.none" = "无";
+"throttle.slight" = "轻微";
+"throttle.moderate" = "明显";
+"throttle.heavy" = "严重";
+/* Clock speed now, then the highest this processor can reach. */
+"%@ of %@" = "%1$@，上限 %2$@";
+"Held back by Low Power Mode" = "受低电量模式限制";
+"Held back by heat" = "受温度限制";
+"The charger is not keeping up" = "充电器供电不足";
+
+/* MARK: Low Power Mode */
+
+"Low Power Mode" = "低电量模式";
+"on charger only" = "仅使用电源适配器时";
+"on battery only" = "仅使用电池时";
+"Wattson needs permission to change Low Power Mode" = "Wattson 需要权限才能更改低电量模式";
+"macOS only lets root change this setting, and there is no API for it — pmset is the only way in.\n\nWattson can install a rule granting your account permission to run that one command, with those exact arguments, without a password. It grants nothing else, and you can remove it in Settings at any time.\n\n%@" = "macOS 只允许 root 更改此设置，而且没有提供 API，只能使用 pmset 命令。\n\nWattson 可以安装一条规则，允许你的帐户无需密码即可运行这一条命令，且命令参数固定不变。此规则不授予任何其他权限，你可以随时在设置中将其移除。\n\n%@";
+"Set Up…" = "设置…";
+"Cancel" = "取消";
+"Permission is not in force. Use the switch again to set it up." = "权限未生效。再次使用开关即可重新设置。";
+"Could not run pmset." = "无法运行 pmset。";
+"pmset would not set Low Power Mode." = "pmset 无法设置低电量模式。";
+"Could not write the rule: %@" = "无法写入规则: %@";
+"The rule did not pass visudo, so it was not installed." = "规则未通过 visudo 检查，因此未安装。";
+"Could not stage the installer: %@" = "无法准备安装程序: %@";
+"Could not ask for permission." = "无法请求权限。";
+"The change was not made." = "未进行更改。";
+
+/* MARK: Panel, connections */
+
+"Search devices" = "搜索设备";
+"Nothing connected" = "未连接任何设备";
+"No device matches “%@”" = "没有与“%@”匹配的设备";
+"Unknown Device" = "未知设备";
+"Thunderbolt Device" = "雷雳设备";
+
+/* Under a wattage on a card: which way the power is moving. */
+"watts.in" = "输入";
+"watts.out" = "输出";
+"Charging this Mac" = "正在为此 Mac 充电";
+"Powered by this Mac" = "由此 Mac 供电";
+"Type-C source, no PD contract" = "Type-C 电源，未经 PD 协商";
+"offering %.0f W" = "可提供 %.0f W";
+
+"This Mac: %@" = "此 Mac: %@";
+"charges at up to %.0f W" = "充电功率最高 %.0f W";
+"this charger offers %.0f W (%.0f V / %.2f A)" = "此充电器可提供 %1$.0f W (%2$.0f V / %3$.2f A)";
+
+/* What is on the end of a cable. */
+"MagSafe 3 power cable" = "MagSafe 3 充电线";
+"Device + power source" = "设备 + 电源";
+"Data device, drawing power" = "数据设备，正在取电";
+"Data device" = "数据设备";
+"Power source" = "电源";
+"Drawing power — no data link" = "正在取电，无数据链接";
+"Cable only — nothing negotiated" = "仅线缆，未经协商";
+"Power/config only — no data link" = "仅供电/配置，无数据链接";
+"No data link" = "无数据链接";
+
+/* MARK: Liquid in a port */
+
+"Liquid detected" = "检测到液体";
+"Liquid detected in this port" = "此端口检测到液体";
+"Liquid detected — this port is being held down" = "检测到液体，此端口已暂停使用";
+"This port is being held down by liquid mitigation" = "为防止液体造成损坏，此端口已暂停使用";
+"Disconnect the cable and let the port dry." = "断开线缆，让端口自然晾干。";
+
+/* MARK: Cable limits */
+
+"This cable is capping power at %.0f W: its chip rates it for %.0f A, and this Mac can take more" = "此线缆将功率限制在 %1$.0f W: 线缆芯片标称 %2$.0f A，而此 Mac 支持更高功率";
+"This cable is capping power at %.0f W: this charger has offered %.0f W before, and offers %.0f A through this cable" = "此线缆将功率限制在 %1$.0f W: 此充电器曾提供 %2$.0f W，但通过此线缆只提供 %3$.0f A";
+"Whether the charger has more to give cannot be seen from here: through a cable not marked for 5 A a charger offers no more than %.0f A, so a larger charger's offer stops at the same %.0f W." = "目前无法判断充电器能否提供更高功率: 如果线缆未标明支持 5 A，充电器最多只提供 %1$.0f A，因此更大功率的充电器同样只提供 %2$.0f W。";
+"A charger offers no more than %.0f A through a cable it cannot confirm for 5 A. A cable whose chip declares 5 A should let it offer more again." = "如果无法确认线缆支持 5 A，充电器最多只提供 %.0f A。换用芯片标明支持 5 A 的线缆后，应能恢复更高功率。";
+
+/* MARK: Connection details. Labels share a column about seven characters wide. */
+
+"Contract" = "PD 协商";
+"No contract" = "未经协商";
+"%@ — Type-C current only, no PD handshake" = "%@，仅 Type-C 电流，无 PD 握手";
+"Measured" = "实测";
+"Link now" = "当前链接";
+"Rated" = "标称速度";
+"Fastest seen" = "已知最高速度";
+"Not established" = "尚未确定";
+"Cable" = "线缆";
+"Current" = "额定电流";
+"Far end" = "对端设备";
+"Lanes" = "通道";
+"Display link" = "显示链接";
+"Compressed" = "画面压缩";
+"Blocked" = "已阻止";
+"Accessory" = "配件";
+"Authentication" = "身份验证";
+"Tunnelled" = "隧道传输";
+"Carried inside USB4" = "通过 USB4 传输";
+"Data role" = "数据角色";
+"Occupancy" = "占用状态";
+"The CC line says something is in the socket; the controller says nothing is" = "CC 线显示端口已插入，而控制器显示未插入";
+"The controller says something is in the socket; the CC line says nothing is" = "控制器显示端口已插入，而 CC 线显示未插入";
+"Port use" = "端口使用";
+/* "Since startup" here, not "since new": the count starts again when the Mac does. */
+"1 connection since new" = "本次开机以来连接过 1 次";
+"%lld connections since new" = "本次开机以来连接过 %lld 次";
+"Made by" = "制造商";
+"Firmware" = "固件";
+"Serial" = "序列号";
+"PD profiles" = "PD 档位";
+"Also offers" = "其他档位";
+"Cable notes" = "线缆说明";
+
+/* How the cable is built, and whether its chip answered. */
+"Optical" = "光纤";
+"Active" = "有源";
+"Passive" = "无源";
+"Not interrogated" = "未查询";
+"has an e-marker" = "带 e-marker 芯片";
+"e-marker read" = "已读取 e-marker 芯片";
+
+"%.0f A / %.0f W — from the cable's chip" = "%1$.0f A / %2$.0f W (来自线缆芯片)";
+"%.0f A — from the cable's chip" = "%.0f A (来自线缆芯片)";
+"e-marked for 5 A (100 W+)" = "e-marker 标明支持 5 A (100 W+)";
+"n/a — this Mac is the source" = "不适用，由此 Mac 供电";
+"Unknown — nothing negotiated" = "未知，未经协商";
+"Unknown — Type-C current only, so the cable was never asked" = "未知，仅 Type-C 电流，未查询过线缆";
+"Unknown — no e-marker answered on this cable" = "未知，此线缆上没有 e-marker 芯片响应";
+"Unknown — the e-marker answered with nothing" = "未知，e-marker 芯片有响应，但内容为空";
+"Unknown — the chip answered without stating a current" = "未知，芯片有响应，但未说明电流";
+
+"Carries a USB-IF certification ID (XID 0x%04X)" = "带有 USB-IF 认证 ID (XID 0x%04X)";
+"The chip answered but published no vendor ID — common on budget cables" = "芯片有响应，但未提供供应商 ID，这在平价线缆中很常见";
+"Carrying %.0f W over a cable its own chip rates at %.0f W" = "正在传输 %1$.0f W，而线缆芯片标称 %2$.0f W";
+"The link came up at %.0f Gbps; the chip claims %.0f Gbps" = "链接速度为 %1$.0f Gbps，而芯片标称 %2$.0f Gbps";
+
+/* MARK: Speeds */
+
+"Low Speed (1.5 Mbps)" = "低速(1.5 Mbps)";
+"Full Speed (12 Mbps)" = "全速(12 Mbps)";
+"High Speed (480 Mbps)" = "高速(480 Mbps)";
+"Super Speed (5 Gbps)" = "超高速(5 Gbps)";
+"Super Speed+ (10 Gbps)" = "超高速+ (10 Gbps)";
+"Super Speed+ (20 Gbps)" = "超高速+ (20 Gbps)";
+"SuperSpeed" = "SuperSpeed";
+"Thunderbolt 1 (10 Gbps)" = "雷雳 1 (10 Gbps)";
+"Thunderbolt 3 (20 Gbps)" = "雷雳 3 (20 Gbps)";
+"Thunderbolt 4 (40 Gbps)" = "雷雳 4 (40 Gbps)";
+"Thunderbolt / USB4 (40 Gbps)" = "雷雳 / USB4 (40 Gbps)";
+"Thunderbolt / USB 4 (40 Gbps)" = "雷雳 / USB4 (40 Gbps)";
+"Configuration channel" = "配置通道";
+"USB 3.x (up to 10 Gbps)" = "USB 3.x (最高 10 Gbps)";
+"USB 2.0 — 480 Mbps" = "USB 2.0 (480 Mbps)";
+"USB 3.2 Gen 1 — 5 Gbps" = "USB 3.2 Gen 1 (5 Gbps)";
+"USB 3.2 Gen 2 — 10 Gbps" = "USB 3.2 Gen 2 (10 Gbps)";
+"USB 3.2 Gen 2 — 10 Gbps, or 20 Gbps as USB4 Gen 2" = "USB 3.2 Gen 2 (10 Gbps)或 USB4 Gen 2 (20 Gbps)";
+"USB 3.2 Gen 2 — 10 Gbps, or 40 Gbps as USB4 Gen 3" = "USB 3.2 Gen 2 (10 Gbps)或 USB4 Gen 3 (40 Gbps)";
+"USB 3.2 Gen 2 — 10 Gbps, or 80 Gbps as USB4 Gen 4" = "USB 3.2 Gen 2 (10 Gbps)或 USB4 Gen 4 (80 Gbps)";
+"USB4 Gen 2×2 — 20 Gbps" = "USB4 Gen 2×2 (20 Gbps)";
+"%.0f Gbps (%d lane)" = "%1$.0f Gbps (%2$d 条通道)";
+"%.0f Gbps (%d lanes)" = "%1$.0f Gbps (%2$d 条通道)";
+
+/* Followed by what is on them: "Both lanes: DisplayPort". */
+"1 lane" = "1 条通道";
+"Both lanes" = "两条通道";
+"%lld lanes" = "%lld 条通道";
+
+/* The last value is the DisplayPort rate name with its own leading space, or nothing. */
+"%.2f Gbps per lane%@" = "每通道 %1$.2f Gbps%2$@";
+"%.1f Gbps over %d lane%@" = "%1$.1f Gbps，%2$d 条通道%3$@";
+"%.1f Gbps over %d lanes%@" = "%1$.1f Gbps，%2$d 条通道%3$@";
+"%@ needs at least %.1f Gbps uncompressed and the link carries %.1f, so this picture is being compressed (DSC)." = "%1$@ 不压缩时至少需要 %2$.1f Gbps，而链接只能传输 %3$.1f Gbps，因此画面经过压缩(DSC)。";
+
+/* MARK: Why a device is slower than it says it can be */
+
+"Claims %@, running at %@ — the display has both high-speed lanes" = "标称: %1$@，实际: %2$@，显示器占用了两条高速通道";
+"Claims %@, running at %@ — the cable's own chip says USB 2.0" = "标称: %1$@，实际: %2$@，线缆芯片标明仅支持 USB 2.0";
+"Claims %@, running at %@ — the cable's own chip (%@) says USB 2.0" = "标称: %1$@，实际: %2$@，线缆芯片(%3$@)标明仅支持 USB 2.0";
+"Claims %@, running at %@ — everything behind %@ is" = "标称: %1$@，实际: %2$@，“%3$@”后的所有设备都是如此";
+"Claims %@, running at %@ — this port does not carry USB 3" = "标称: %1$@，实际: %2$@，此端口不支持 USB 3";
+"Claims %@, running at %@ — something between them is USB 2.0 only" = "标称: %1$@，实际: %2$@，中间某个环节仅支持 USB 2.0";
+
+/* MARK: What a charger offers */
+
+"Variable %@–%@ V up to %@ A" = "可变 %1$@ ~ %2$@ V，最高 %3$@ A";
+"Battery %@–%@ V up to %@ W" = "电池 %1$@ ~ %2$@ V，最高 %3$@ W";
+"PPS %@–%@ V up to %@ A" = "PPS %1$@ ~ %2$@ V，最高 %3$@ A";
+"AVS %@–%@ V up to %lld W" = "AVS %1$@ ~ %2$@ V，最高 %3$lld W";
+"AVS 9–15 V up to %@ A" = "AVS 9 ~ 15 V，最高 %@ A";
+"AVS 9–20 V up to %@ A" = "AVS 9 ~ 20 V，最高 %@ A";
+"AVS 9–15 V up to %@ A, 15–20 V up to %@ A" = "AVS 9 ~ 15 V，最高 %1$@ A；15 ~ 20 V，最高 %2$@ A";
+
+/* MARK: Device details */
+
+"Power" = "供电";
+"Link" = "链接";
+"Identity" = "标识";
+"Volumes" = "宗卷";
+"History" = "历史记录";
+"Not reported" = "未报告";
+"Speed" = "速度";
+"Version" = "版本";
+"Vendor" = "供应商";
+"Budget" = "分配功率";
+"Allocated" = "已分配";
+"Shortfall" = "供电不足";
+"Hands out" = "下游供电";
+"Alt mode" = "备用模式";
+"Slower than declared" = "低于标称";
+"%.2f W on this port" = "此端口 %.2f W";
+"%.0f mA at 5 V (%.1f W)" = "5 V / %1$.0f mA (%2$.1f W)";
+"%.1f W allocated, not measured" = "已分配 %.1f W，非实测值";
+"%.0f mA at 5 V (%.1f W allocated, not measured)" = "5 V / %1$.0f mA (已分配 %2$.1f W，非实测值)";
+"%.0f mA to hand out — nothing here states its draw" = "可分配 %.0f mA，下游设备未报告用电量";
+"%.0f of %.0f mA granted" = "已分配 %1$.0f mA，共 %2$.0f mA";
+"%.0f mA asked for, %.0f mA granted" = "请求 %1$.0f mA，实际分配 %2$.0f mA";
+
+/* The same facts as a tooltip, a line each. */
+"Speed: %@" = "速度: %@";
+"Power: %.2f W measured" = "功率: 实测 %.2f W";
+"Power: %.0f mA at 5 V, %.1f W allocated (not measured)" = "功率: 5 V / %1$.0f mA，已分配 %2$.1f W (非实测值)";
+"Power: %.1f W allocated (not measured)" = "功率: 已分配 %.1f W (非实测值)";
+"Vendor: %@" = "供应商: %@";
+"Serial: %@" = "序列号: %@";
+"Alt mode: %@" = "备用模式: %@";
+"Link: %@" = "链接: %@";
+
+/* Why an alternate mode, such as DisplayPort, did not come up. */
+"%@ entered" = "已启用 %@";
+"%@ was attempted and did not come up" = "尝试启用 %@，但未成功";
+"%@ was never attempted" = "从未尝试启用 %@";
+"%@ failed, with no reason given" = "无法启用 %@，设备未说明原因";
+"the device reports no USB-PD capability" = "设备报告不支持 USB-PD";
+"the device reports insufficient power" = "设备报告供电不足";
+
+/* MARK: Volumes */
+
+"%@ free of %@" = "可用 %1$@，共 %2$@";
+"Show in Finder" = "在访达中显示";
+"Eject" = "推出";
+"Could not find the disk to eject" = "找不到要推出的磁盘";
+"Could not unmount the disk" = "无法卸载磁盘";
+"Unmounted, but the drive did not power down" = "磁盘已卸载，但驱动器未断电";
+"Something is still using it — close any open files and try again" = "磁盘仍在使用中，请关闭打开的文件，然后重试";
+"macOS would not allow it" = "macOS 不允许此操作";
+"It is not mounted" = "磁盘未装载";
+
+/* MARK: History */
+
+"Connected" = "已连接";
+"Disconnected" = "已断开连接";
+"Already attached when Wattson started" = "Wattson 启动前已连接";
+"Recorded only while Wattson was running." = "仅在 Wattson 运行期间记录。";
+"No serial reported, so this history follows the port, not the device." = "设备未报告序列号，因此这里显示的是端口的历史记录，而不是设备的。";
+
+/* MARK: Notices */
+
+/* The value is a device's name, or "Charger". */
+"%@ attached" = "已连接: %@";
+"%@ removed" = "已断开连接: %@";
+"%lld devices attached" = "已连接 %lld 台设备";
+"%lld devices removed" = "已断开 %lld 台设备的连接";
+"1 device" = "1 台设备";
+"%lld devices" = "%lld 台设备";
+"reading volume…" = "正在读取宗卷…";
+"Charger" = "充电器";
+"negotiating…" = "正在协商…";
+"drawing %.1f W" = "当前功率 %.1f W";
+"Charger removed" = "已断开充电器";
+"on battery" = "正在使用电池";
+"Charger renegotiated" = "充电器已重新协商";
+"Battery draining on the charger" = "已接充电器，但电池仍在放电";
+"%.1f W needed, %.1f W coming in" = "需要 %1$.1f W，输入 %2$.1f W";
+"battery %+.1f W" = "电池 %+.1f W";
+"Notifications are on" = "通知已开启";
+"This is what Wattson's notices will look like." = "Wattson 的通知将以这种形式显示。";
+
+/* MARK: Settings */
+
+"Menu Bar" = "菜单栏";
+"Panel" = "面板";
+"Notifications" = "通知";
+"General" = "通用";
+
+"Show" = "显示";
+"Show the icon beside the reading" = "在读数旁显示图标";
+"Previews are live, so several read alike on battery and differ once a charger is attached." = "预览会实时更新。使用电池时，有几项看起来相同，接入充电器后才会不同。";
+
+"Wattage graph" = "功率图表";
+"Connections" = "连接";
+"Cable diagnostics" = "线缆诊断";
+"Vendor names" = "供应商名";
+"This Mac's limits" = "此 Mac 的上限";
+"CPU speed" = "CPU 速度";
+
+"What to announce" = "通知内容";
+"Chargers" = "充电器";
+"Warn when the battery drains on a charger" = "已接充电器但电池仍在放电时提醒";
+"Contract changes" = "供电协商变化";
+"Drives and cards" = "驱动器和存储卡";
+"Everything else that plugs in" = "其他接入的设备";
+"Warn when liquid is detected in a port" = "端口检测到液体时提醒";
+"Where they show" = "显示位置";
+"Beside the menu bar" = "菜单栏旁";
+"In Notification Center" = "通知中心";
+"macOS is not letting Wattson post notifications. Turn them on for Wattson in System Settings › Notifications." = "macOS 未允许 Wattson 发送通知。要接收通知，请在“系统设置”›“通知”中为 Wattson 开启通知。";
+
+"The switch in the panel can change Low Power Mode without asking for a password." = "使用面板中的开关更改低电量模式时，无需输入密码。";
+"Revoke Permission…" = "撤销权限…";
+"Changing Low Power Mode needs root, which macOS grants no other way. The switch in the panel will offer to set this up." = "在 macOS 中，更改低电量模式需要 root 权限。首次使用面板中的开关时，Wattson 会提示你进行设置。";
+"Startup" = "启动";
+"Launch at login" = "登录时打开";
+"Connection History" = "连接历史记录";
+"What has been plugged in and when, kept between launches so a device's card can say when it last came and went." = "记录接入过的设备和时间。退出 Wattson 后记录仍会保留，以便在设备卡片中显示上次连接和断开连接的时间。";
+"Clear History…" = "清除历史记录…";
+"Clear the connection history?" = "要清除连接历史记录吗?";
+"Wattson will forget every attach and detach it has recorded, for every device. Anything still plugged in will start a fresh history from now.\n\nThis cannot be undone." = "Wattson 将清除所有设备的连接和断开连接记录。仍处于连接状态的设备将从现在起重新记录。\n\n此操作无法撤消。";
+"Clear" = "清除";
+"Debug Options" = "调试选项";
+"Show raw hardware capture" = "显示原始硬件数据采集命令";
+"Adds a diagnostic capture command to the menu. Reports can be large and may include serial numbers." = "在菜单中添加诊断采集命令。报告可能较大，且可能包含序列号。";
+"made by " = "作者: ";
+
+/* MARK: Device diagnostic */
+
+"Capture Device Diagnostic" = "采集设备诊断信息";
+"Device Diagnostic" = "设备诊断";
+"Choose the connected device or cable, give the setup a useful name, and save one complete raw snapshot. There is no plug/unplug checklist." = "选择已连接的设备或线缆，为此配置取一个便于识别的名字，然后保存一份完整的原始快照。无需按步骤插拔设备。";
+"Nothing to capture" = "没有可采集的内容";
+"Connect a USB-C cable, dock or device, then click Rescan in Wattson if it does not appear here." = "连接 USB-C 线缆、扩展坞或设备。如果未在此处显示，请选择“重新扫描”。";
+"CONNECTED ITEM" = "已连接的项目";
+"Connected item" = "已连接的项目";
+/* The value is a port: "USB-C (front)". */
+"Cable / connection on %@" = "线缆/连接: %@";
+"YOUR NAME FOR THIS SETUP" = "为此配置命名";
+"e.g. Anker dock + 2 m cable" = "例如: Anker 扩展坞 + 2 米线缆";
+"The report contains the complete raw IOKit registry plus every other source Wattson reads. It can be large and may include serial numbers." = "报告包含完整的原始 IOKit 注册表，以及 Wattson 读取的所有其他数据源。报告可能较大，且可能包含序列号。";
+"Rescan" = "重新扫描";
+"Collecting…" = "正在采集…";
+"Save Diagnostic Report…" = "保存诊断报告…";
+"Save Wattson Diagnostic" = "保存 Wattson 诊断报告";
+"Save this text report to share with Wattson's developer." = "保存此文本报告，以便与 Wattson 开发者共享。";
+"Capture collected but not saved." = "数据已采集，但未保存。";
+"Could not save the report: %@" = "无法保存报告: %@";
