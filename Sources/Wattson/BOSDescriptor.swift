@@ -50,10 +50,10 @@ struct BillboardMode: Hashable {
 
     var summary: String {
         switch state {
-        case .succeeded: return "\(svidName) entered"
-        case .failed: return "\(svidName) was attempted and did not come up"
-        case .notAttempted: return "\(svidName) was never attempted"
-        case .unspecifiedError: return "\(svidName) failed, with no reason given"
+        case .succeeded: return String(localized: "\(svidName) entered")
+        case .failed: return String(localized: "\(svidName) was attempted and did not come up")
+        case .notAttempted: return String(localized: "\(svidName) was never attempted")
+        case .unspecifiedError: return String(localized: "\(svidName) failed, with no reason given")
         }
     }
 
@@ -80,9 +80,9 @@ struct BillboardCapability: Hashable {
     var summary: String? {
         guard let failure = failures.first else { return nil }
         var parts = [failure.summary]
-        if lacksPowerDelivery { parts.append("the device reports no USB-PD capability") }
-        if insufficientPower { parts.append("the device reports insufficient power") }
-        return parts.joined(separator: " — ")
+        if lacksPowerDelivery { parts.append(String(localized: "the device reports no USB-PD capability")) }
+        if insufficientPower { parts.append(String(localized: "the device reports insufficient power")) }
+        return parts.joined(separator: L10n.clauseSeparator)
     }
 }
 

@@ -205,8 +205,8 @@ enum BatteryGlyph {
         }
         image.isTemplate = !lowPower
         image.accessibilityDescription = lowPower
-            ? "Battery \(percent)%, Low Power Mode"
-            : "Battery \(percent)%"
+            ? String(localized: "Battery \(percent)%, Low Power Mode")
+            : String(localized: "Battery \(percent)%")
         return image
     }
 }
@@ -247,9 +247,9 @@ struct BatteryGauge: View {
         // the only thing that distinguished 73% going up from 73% going down,
         // and a drawing is exactly what a screen reader cannot see.
         .accessibilityLabel(
-            "Battery \(percent) percent"
-                + (charging ? ", charging" : "")
-                + (lowPower ? ", Low Power Mode" : "")
+            String(localized: "Battery \(percent) percent")
+                + (charging ? String(localized: ", charging") : "")
+                + (lowPower ? String(localized: ", Low Power Mode") : "")
         )
     }
 }

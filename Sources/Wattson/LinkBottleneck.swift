@@ -69,19 +69,25 @@ struct LinkVerdict: Hashable {
         let got = SpeedFormat.usbLabel(mbps: negotiatedMbps)
         switch cause {
         case .displayTookTheLanes:
-            return "Claims \(declared), running at \(got) — the display has both high-speed lanes"
+            return String(localized: "Claims \(declared), running at \(got) — the display has both high-speed lanes")
         case .cableIsUSB2(let chip):
             // The chip's vendor, not the cable's brand: a PD e-marker has
             // nowhere to publish the name on the jacket. See
             // `CableEMarker.vendorName`.
-            let whose = chip.map { " (\($0))" } ?? ""
-            return "Claims \(declared), running at \(got) — the cable's own chip\(whose) says USB 2.0"
+            guard let chip else {
+                return String(localized: """
+                    Claims \(declared), running at \(got) — the cable's own chip says USB 2.0
+                    """)
+            }
+            return String(localized: """
+                Claims \(declared), running at \(got) — the cable's own chip (\(chip)) says USB 2.0
+                """)
         case .behindHub(let name):
-            return "Claims \(declared), running at \(got) — everything behind \(name) is"
+            return String(localized: "Claims \(declared), running at \(got) — everything behind \(name) is")
         case .portHasNoUSB3:
-            return "Claims \(declared), running at \(got) — this port does not carry USB 3"
+            return String(localized: "Claims \(declared), running at \(got) — this port does not carry USB 3")
         case .unattributed:
-            return "Claims \(declared), running at \(got) — something between them is USB 2.0 only"
+            return String(localized: "Claims \(declared), running at \(got) — something between them is USB 2.0 only")
         }
     }
 
@@ -136,7 +142,7 @@ enum LinkBottleneck {
         // The rate sharpens the wording where the device published one; the
         // verdict itself turns on the SuperSpeed bit either way.
         let declared = capability.declaredGbps
-            .map { String(format: "%g Gbps", $0) } ?? "SuperSpeed"
+            .map { String(format: "%g Gbps", $0) } ?? String(localized: "SuperSpeed")
         return LinkVerdict(
             declared: declared,
             negotiatedMbps: mbps,
@@ -155,7 +161,7 @@ enum LinkBottleneck {
         // SuperSpeed pairs. Only the 2.0 rung counts: a cable claiming 5 Gbps
         // on a link that came up at 480 Mbps is a disagreement, not a cause,
         // and naming it would blame a cable that says it is innocent.
-        if let cable, cable.usbSpeed?.hasPrefix("USB 2.0") == true {
+        if let cable, let gbps = cable.usbGbps, gbps < 1 {
             return .cableIsUSB2(chip: cable.vendorName)
         }
         if let port, port.kind == .usbC, !port.transportsSupported.isEmpty,

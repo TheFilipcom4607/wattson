@@ -126,7 +126,7 @@ enum Scanner {
                 return value.replacingOccurrences(of: "_", with: "/")
             }
         }
-        return "Unknown Device"
+        return String(localized: "Unknown Device")
     }
 
     private static func vendor(from properties: [String: Any]) -> String? {
@@ -337,7 +337,7 @@ enum Scanner {
         items.enumerated().map { index, item in
             let name = (item["device_name_key"] as? String)
                 ?? (item["_name"] as? String)
-                ?? "Thunderbolt Device"
+                ?? String(localized: "Thunderbolt Device")
 
             var node = DeviceNode(name: name, kind: .thunderbolt)
             node.id = "\(path)-\(index)"

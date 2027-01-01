@@ -101,36 +101,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appMenu = NSMenu(title: "Wattson")
         appMenu.addItem(
-            withTitle: "About Wattson",
+            withTitle: String(localized: "About Wattson"),
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
         appMenu.addItem(.separator())
         if showDebugOptions {
-            appMenu.addItem(withTitle: "Capture Raw Hardware Data…", action: #selector(openDiagnostics), keyEquivalent: "")
+            appMenu.addItem(withTitle: String(localized: "Capture Raw Hardware Data…"), action: #selector(openDiagnostics), keyEquivalent: "")
         }
-        appMenu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        appMenu.addItem(withTitle: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ",")
         appMenu.addItem(.separator())
         appMenu.addItem(
-            withTitle: "Quit Wattson",
+            withTitle: String(localized: "Quit Wattson"),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
 
         // Text fields in Settings need these to work at all.
-        let editMenu = NSMenu(title: "Edit")
-        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        let editMenu = NSMenu(title: String(localized: "Edit"))
+        editMenu.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(
-            withTitle: "Select All",
+            withTitle: String(localized: "Select All"),
             action: #selector(NSText.selectAll(_:)),
             keyEquivalent: "a"
         )
 
-        let windowMenu = NSMenu(title: "Window")
+        let windowMenu = NSMenu(title: String(localized: "Window"))
         windowMenu.addItem(
-            withTitle: "Close",
+            withTitle: String(localized: "Close"),
             action: #selector(NSWindow.performClose(_:)),
             keyEquivalent: "w"
         )

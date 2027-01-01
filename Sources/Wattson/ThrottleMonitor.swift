@@ -91,10 +91,10 @@ enum ThrottleLevel: Int, Comparable {
 
     var label: String {
         switch self {
-        case .none: return "No"
-        case .slight: return "Slightly"
-        case .moderate: return "Yes"
-        case .heavy: return "A lot"
+        case .none: return String(localized: "throttle.none", defaultValue: "No")
+        case .slight: return String(localized: "throttle.slight", defaultValue: "Slightly")
+        case .moderate: return String(localized: "throttle.moderate", defaultValue: "Yes")
+        case .heavy: return String(localized: "throttle.heavy", defaultValue: "A lot")
         }
     }
 }

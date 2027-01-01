@@ -32,11 +32,11 @@ struct Notice: Equatable {
         var settled = self
         settled.isPending = false
         if id == NoticeBuilder.adapterNoticeID {
-            if settled.detail == "negotiating…" { settled.detail = nil }
+            if settled.detail == NoticeBuilder.negotiating { settled.detail = nil }
         } else {
             settled.detail = settled.detail?
-                .replacingOccurrences(of: " · reading volume…", with: "")
-                .replacingOccurrences(of: "reading volume…", with: "")
+                .replacingOccurrences(of: " · " + NoticeBuilder.readingVolume, with: "")
+                .replacingOccurrences(of: NoticeBuilder.readingVolume, with: "")
                 .nilIfEmpty
         }
         return settled
@@ -131,7 +131,31 @@ final class NoticeCenter {
 /// Turns what changed into the fewest words that stay true.
 enum NoticeBuilder {
 
+    // Placeholders, named because `finalizedPending` has to find them again.
+    static var negotiating: String { String(localized: "negotiating…") }
+    static var readingVolume: String { String(localized: "reading volume…") }
+
     // MARK: Devices
+
+    /// Which way a batch went. Whole sentences rather than a verb to splice in:
+    /// where the verb goes is not the same in every language.
+    private enum Change {
+        case attached, removed
+
+        func title(_ name: String) -> String {
+            switch self {
+            case .attached: return String(localized: "\(name) attached")
+            case .removed: return String(localized: "\(name) removed")
+            }
+        }
+
+        func title(count: Int) -> String {
+            switch self {
+            case .attached: return String(localized: "\(count) devices attached")
+            case .removed: return String(localized: "\(count) devices removed")
+            }
+        }
+    }
 
     /// A batch of arrivals and departures as one notice.
     ///
@@ -145,27 +169,27 @@ enum NoticeBuilder {
         volumes: (DeviceNode) -> [VolumeInfo]
     ) -> Notice? {
         if !arrived.isEmpty {
-            var notice = summarise(arrived, verb: "attached", id: id, volumes: volumes)
+            var notice = summarise(arrived, .attached, id: id, volumes: volumes)
             if !left.isEmpty {
                 let removals = left.count == 1
-                    ? "\(left[0].name) removed"
-                    : "\(left.count) devices removed"
+                    ? Change.removed.title(left[0].name)
+                    : Change.removed.title(count: left.count)
                 notice.detail = [notice.detail, removals].compactMap { $0 }.joined(separator: " · ")
             }
             return notice
         }
         guard !left.isEmpty else { return nil }
-        return summarise(left, verb: "removed", id: id, volumes: volumes)
+        return summarise(left, .removed, id: id, volumes: volumes)
     }
 
     private static func summarise(
         _ nodes: [DeviceNode],
-        verb: String,
+        _ change: Change,
         id: String,
         volumes: (DeviceNode) -> [VolumeInfo]
     ) -> Notice {
         if nodes.count == 1, let node = nodes.first {
-            return single(node, verb: verb, id: id, volumes: volumes)
+            return single(node, change, id: id, volumes: volumes)
         }
         // A hub in the batch names the whole batch: it is the thing that was
         // physically plugged in, and the rest came with it.
@@ -175,16 +199,16 @@ enum NoticeBuilder {
                 id: id,
                 category: .device,
                 symbol: hub.symbolName,
-                title: "\(hub.name) \(verb)",
-                detail: others == 1 ? "1 device" : "\(others) devices"
+                title: change.title(hub.name),
+                detail: others == 1 ? String(localized: "1 device") : String(localized: "\(others) devices")
             )
         }
         return Notice(
             id: id,
             category: .device,
             symbol: "cable.connector",
-            title: "\(nodes.count) devices \(verb)",
-            detail: nodes.prefix(3).map(\.name).joined(separator: ", ")
+            title: change.title(count: nodes.count),
+            detail: nodes.prefix(3).map(\.name).joined(separator: L10n.listSeparator)
                 + (nodes.count > 3 ? "…" : "")
         )
     }
@@ -198,13 +222,13 @@ enum NoticeBuilder {
     /// arrives. Nobody has to wait, and nothing is announced twice.
     private static func single(
         _ node: DeviceNode,
-        verb: String,
+        _ change: Change,
         id: String,
         volumes: (DeviceNode) -> [VolumeInfo]
     ) -> Notice {
         let mounted = volumes(node)
         let capacity = mounted.compactMap(\.capacitySummary).first
-        let waiting = node.isStorage && verb == "attached" && capacity == nil
+        let waiting = node.isStorage && change == .attached && capacity == nil
 
         // What the thing is comes first for anything that is not a drive — a
         // keyboard's notice is more use reading "Keyboard · 480 Mbps" than
@@ -212,13 +236,13 @@ enum NoticeBuilder {
         // headline and the label is redundant with the name and the icon.
         let parts: [String?] = node.isStorage
             ? [capacity, node.linkSummary, capacity == nil ? node.vendor : nil]
-            : [node.typeLabel, node.linkSummary, node.powerSummary]
+            : [node.typeName, node.linkSummary, node.powerSummary]
         return Notice(
             id: id,
             category: node.isStorage ? .storage : .device,
             symbol: node.symbolName,
-            title: "\(node.name) \(verb)",
-            detail: (parts.compactMap { $0 } + (waiting ? ["reading volume…"] : []))
+            title: change.title(node.name),
+            detail: (parts.compactMap { $0 } + (waiting ? [readingVolume] : []))
                 .joined(separator: " · ").nilIfEmpty,
             isPending: waiting
         )
@@ -236,21 +260,21 @@ enum NoticeBuilder {
     static func adapterAttached(_ power: PowerSnapshot, settled: Bool) -> Notice {
         // Not "60 W charger" off the offer: a 100 W brick on a plain cable
         // offers 60, and the contract beside the name already says so.
-        let name = power.adapterModelName ?? "Charger"
+        let name = power.adapterModelName ?? String(localized: "Charger")
         var parts: [String] = []
         if let contract = power.negotiatedContract { parts.append(contract) }
         if let watts = power.inputWatts, watts > 0.05 {
-            parts.append(String(format: "drawing %.1f W", watts))
+            parts.append(String(format: String(localized: "drawing %.1f W"), watts))
         }
-        if let port = power.sourcePortName { parts.append(port) }
+        if let port = power.sourcePortName { parts.append(L10n.hardware(port)) }
         return Notice(
             id: adapterNoticeID,
             category: .power,
             symbol: "powerplug.fill",
-            title: "\(name) attached",
+            title: Change.attached.title(name),
             detail: settled
                 ? parts.joined(separator: " · ").nilIfEmpty
-                : "negotiating…",
+                : negotiating,
             isPending: !settled
         )
     }
@@ -259,14 +283,14 @@ enum NoticeBuilder {
         var parts: [String] = []
         if let percent = power.batteryPercent { parts.append("\(percent)%") }
         if let watts = power.batteryWatts, watts < -0.05 {
-            parts.append(String(format: "drawing %.1f W", abs(watts)))
+            parts.append(String(format: String(localized: "drawing %.1f W"), abs(watts)))
         }
         return Notice(
             id: adapterNoticeID,
             category: .power,
             symbol: "battery.50percent",
-            title: "Charger removed",
-            detail: (["on battery"] + parts).joined(separator: " · ")
+            title: String(localized: "Charger removed"),
+            detail: ([String(localized: "on battery")] + parts).joined(separator: " · ")
         )
     }
 
@@ -279,7 +303,7 @@ enum NoticeBuilder {
             id: contractNoticeID,
             category: .power,
             symbol: "arrow.triangle.2.circlepath",
-            title: "Charger renegotiated",
+            title: String(localized: "Charger renegotiated"),
             detail: detail
         )
     }
@@ -294,10 +318,10 @@ enum NoticeBuilder {
     static func drainingOnCharger(_ power: PowerSnapshot) -> Notice {
         var parts: [String] = []
         if let load = power.systemLoadWatts, let input = power.inputWatts {
-            parts.append(String(format: "%.1f W needed, %.1f W coming in", load, input))
+            parts.append(String(format: String(localized: "%.1f W needed, %.1f W coming in"), load, input))
         }
         if let battery = power.batteryWatts {
-            parts.append(String(format: "battery %+.1f W", battery))
+            parts.append(String(format: String(localized: "battery %+.1f W"), battery))
         }
         if let percent = power.batteryPercent { parts.append("\(percent)%") }
         // Where the charger has said why it is holding back, its own words beat
@@ -313,7 +337,7 @@ enum NoticeBuilder {
             id: drainNoticeID,
             category: .power,
             symbol: "exclamationmark.triangle.fill",
-            title: "Battery draining on the charger",
+            title: String(localized: "Battery draining on the charger"),
             detail: parts.joined(separator: " · ").nilIfEmpty
         )
     }
@@ -329,8 +353,8 @@ enum NoticeBuilder {
             id: "\(liquidNoticeID).\(port.id)",
             category: .power,
             symbol: "drop.triangle.fill",
-            title: port.liquid?.summary ?? "Liquid detected",
-            detail: [port.name, "Disconnect the cable and let the port dry."]
+            title: port.liquid?.summary ?? String(localized: "Liquid detected"),
+            detail: [port.localizedName, String(localized: "Disconnect the cable and let the port dry.")]
                 .joined(separator: " · ")
         )
     }

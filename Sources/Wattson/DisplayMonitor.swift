@@ -80,8 +80,10 @@ struct DisplayInfo: Identifiable, Hashable {
     func compressionVerdict(linkGbps: Double) -> String? {
         guard let minimum = minimumGbps, cannotFitUncompressed(in: linkGbps) else { return nil }
         return String(
-            format: "%@ needs at least %.1f Gbps uncompressed and the link carries %.1f, "
-                + "so this picture is being compressed (DSC).",
+            format: String(localized: """
+                %@ needs at least %.1f Gbps uncompressed and the link carries %.1f, \
+                so this picture is being compressed (DSC).
+                """),
             modeSummary, minimum, linkGbps
         )
     }
@@ -157,11 +159,13 @@ struct DisplayLink: Hashable {
         guard let rate = PhyLink.parseRate(linkRate) else { return nil }
         let suffix = rate.name.isEmpty ? "" : " \(rate.name)"
         guard let laneCount, Self.validLaneCounts.contains(laneCount) else {
-            return String(format: "%.2f Gbps per lane%@", rate.perLane, suffix)
+            return String(format: String(localized: "%.2f Gbps per lane%@"), rate.perLane, suffix)
         }
         return String(
-            format: "%.1f Gbps over %d lane%@%@",
-            rate.perLane * Double(laneCount), laneCount, laneCount == 1 ? "" : "s", suffix
+            format: laneCount == 1
+                ? String(localized: "%.1f Gbps over %d lane%@")
+                : String(localized: "%.1f Gbps over %d lanes%@"),
+            rate.perLane * Double(laneCount), laneCount, suffix
         )
     }
 

@@ -11,6 +11,8 @@ enum Entry {
         // `Wattson --dump` prints one reading as plain text, without the GUI.
         // `Wattson --watch` keeps printing the power line until interrupted.
         let arguments = CommandLine.arguments
+        // Every mode below prints English. See `L10n.useEnglish`.
+        if arguments.dropFirst().contains(where: { $0.hasPrefix("--") }) { L10n.useEnglish() }
         // `Wattson --selftest` replays recorded captures through the readers'
         // parse functions. It touches no hardware, so it is the only check
         // here that means the same thing on a machine with nothing plugged in.

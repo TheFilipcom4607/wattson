@@ -38,7 +38,9 @@ enum LowPowerMode {
         /// to be running on right now.
         var splitLabel: String? {
             guard isSplit else { return nil }
-            return onCharger == true ? "on charger only" : "on battery only"
+            return onCharger == true
+                ? String(localized: "on charger only")
+                : String(localized: "on battery only")
         }
     }
 
@@ -53,7 +55,7 @@ enum LowPowerMode {
         var errorDescription: String? {
             switch self {
             case .cancelled: return nil
-            case .needsSetup: return "Permission is not in force. Use the switch again to set it up."
+            case .needsSetup: return String(localized: "Permission is not in force. Use the switch again to set it up.")
             case .setupFailed(let message): return message
             case .writeFailed(let message): return message
             }
@@ -105,7 +107,7 @@ enum LowPowerMode {
     /// means. Requires `isPromptless`.
     static func set(_ on: Bool) throws {
         guard let result = run(sudo, ["-n", pmset, "-a", "lowpowermode", on ? "1" : "0"]) else {
-            throw Failure.writeFailed("Could not run pmset.")
+            throw Failure.writeFailed(String(localized: "Could not run pmset."))
         }
         guard result.status != 0 else { return }
         // `-n` never prompts, so this is sudo saying the rule is not covering
@@ -113,7 +115,7 @@ enum LowPowerMode {
         if result.output.contains("password is required") { throw Failure.needsSetup }
         throw Failure.writeFailed(
             result.output.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                ?? "pmset would not set Low Power Mode."
+                ?? String(localized: "pmset would not set Low Power Mode.")
         )
     }
 
@@ -153,7 +155,7 @@ enum LowPowerMode {
                 [.posixPermissions: 0o600], ofItemAtPath: ruleFile.path
             )
         } catch {
-            throw Failure.setupFailed("Could not write the rule: \(error.localizedDescription)")
+            throw Failure.setupFailed(String(localized: "Could not write the rule: \(error.localizedDescription)"))
         }
         defer {
             try? FileManager.default.removeItem(at: ruleFile)
@@ -162,7 +164,7 @@ enum LowPowerMode {
 
         // Refuse to hand root anything that does not already parse.
         guard run("/usr/sbin/visudo", ["-cf", ruleFile.path])?.status == 0 else {
-            throw Failure.setupFailed("The rule did not pass visudo, so it was not installed.")
+            throw Failure.setupFailed(String(localized: "The rule did not pass visudo, so it was not installed."))
         }
 
         let script = """
@@ -176,7 +178,7 @@ enum LowPowerMode {
         do {
             try script.write(to: scriptFile, atomically: true, encoding: .utf8)
         } catch {
-            throw Failure.setupFailed("Could not stage the installer: \(error.localizedDescription)")
+            throw Failure.setupFailed(String(localized: "Could not stage the installer: \(error.localizedDescription)"))
         }
 
         try runAsAdministrator("/bin/sh '\(scriptFile.path)'")
@@ -216,14 +218,14 @@ enum LowPowerMode {
         let script = "do shell script \"\(command.replacingOccurrences(of: "\"", with: "\\\""))\" "
             + "with administrator privileges"
         guard let result = run("/usr/bin/osascript", ["-e", script]) else {
-            throw Failure.setupFailed("Could not ask for permission.")
+            throw Failure.setupFailed(String(localized: "Could not ask for permission."))
         }
         guard result.status != 0 else { return }
         // -128 is the user closing the dialog, which is an answer, not a fault.
         if result.output.contains("-128") { throw Failure.cancelled }
         throw Failure.setupFailed(
             result.output.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-                ?? "The change was not made."
+                ?? String(localized: "The change was not made.")
         )
     }
 }

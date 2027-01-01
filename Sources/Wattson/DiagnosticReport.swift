@@ -19,7 +19,7 @@ enum DiagnosticReport {
             "WATTSON RAW HARDWARE CAPTURE",
             "Captured: \(ISO8601DateFormatter().string(from: Date()))",
             "Setup name: \(label)",
-            "Selected item: \(target.title)",
+            "Selected item: \(target.reportTitle ?? target.title)",
             "Selected item kind: \(target.kind == .cable ? "USB-C cable / port" : "connected device")",
             "",
             "This report contains the raw, unprocessed sources Wattson reads. It intentionally does not contain Wattson's interpreted device, cable, or power summaries.",

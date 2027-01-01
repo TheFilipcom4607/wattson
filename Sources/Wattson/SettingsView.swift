@@ -14,10 +14,10 @@ enum SettingsTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .menuBar: return "Menu Bar"
-        case .panel: return "Panel"
-        case .notifications: return "Notifications"
-        case .general: return "General"
+        case .menuBar: return String(localized: "Menu Bar")
+        case .panel: return String(localized: "Panel")
+        case .notifications: return String(localized: "Notifications")
+        case .general: return String(localized: "General")
         }
     }
 
@@ -218,17 +218,17 @@ struct SettingsView: View {
     /// the log is the only record of anything that is no longer plugged in.
     private func confirmClearHistory() {
         let alert = NSAlert()
-        alert.messageText = "Clear the connection history?"
-        alert.informativeText = """
+        alert.messageText = String(localized: "Clear the connection history?")
+        alert.informativeText = String(localized: """
         Wattson will forget every attach and detach it has recorded, \
         for every device. Anything still plugged in will start a fresh \
         history from now.
 
         This cannot be undone.
-        """
+        """)
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Clear")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Clear"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         model.clearHistory()
     }
@@ -286,9 +286,9 @@ struct SettingsView: View {
         }
     }
 
-    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func group<Content: View>(_ title: String.LocalizationValue, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title.uppercased())
+            Text(String(localized: title).uppercased())
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.tertiary)
             content()

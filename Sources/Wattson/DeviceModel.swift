@@ -18,17 +18,17 @@ enum TitleMode: String, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .livePower: return "Live wattage"
-        case .batteryFlow: return "Battery flow"
-        case .batteryLevel: return "Battery level"
-        case .batteryLevelFlow: return "Level and flow"
-        case .batteryLevelPower: return "Level and wattage"
-        case .deviceCount: return "Device count"
-        case .fastestLink: return "Fastest link"
+        case .livePower: return String(localized: "Live wattage")
+        case .batteryFlow: return String(localized: "Battery flow")
+        case .batteryLevel: return String(localized: "Battery level")
+        case .batteryLevelFlow: return String(localized: "Level and flow")
+        case .batteryLevelPower: return String(localized: "Level and wattage")
+        case .deviceCount: return String(localized: "Device count")
+        case .fastestLink: return String(localized: "Fastest link")
         // The case keeps its stored name; the label stopped calling an offer
         // a rating. See `PowerSnapshot.adapterWatts`.
-        case .adapterRating: return "Charger offer"
-        case .iconOnly: return "Icon only"
+        case .adapterRating: return String(localized: "Charger offer")
+        case .iconOnly: return String(localized: "Icon only")
         }
     }
 }
@@ -106,14 +106,14 @@ final class DeviceModel: ObservableObject {
               cluster.fractionOfCeiling < 0.9
         else { return nil }
 
-        if isLowPowerOn { return "Held back by Low Power Mode" }
-        if throttle.pressure.isShedding { return "Held back by heat" }
+        if isLowPowerOn { return String(localized: "Held back by Low Power Mode") }
+        if throttle.pressure.isShedding { return String(localized: "Held back by heat") }
         // The charger being unable to keep up shows as the battery going down
         // while plugged in — the same measured fact the drain notice is built
         // on, not a comparison against what a bigger brick could have done.
         if power.externalConnected, power.cellFlow == .draining,
            let watts = power.batteryWatts, watts < -1 {
-            return "The charger is not keeping up"
+            return String(localized: "The charger is not keeping up")
         }
         return nil
     }
@@ -412,14 +412,14 @@ final class DeviceModel: ObservableObject {
 
         case .deviceCount:
             let count = result.deviceCount
-            return count == 1 ? "1 Device" : "\(count) Devices"
+            return count == 1 ? String(localized: "1 Device") : String(localized: "\(count) Devices")
 
         case .fastestLink:
             guard let mbps = result.fastestMbps, mbps > 0 else { return "—" }
             return SpeedFormat.humanRate(mbps)
 
         case .adapterRating:
-            guard power.externalConnected, let watts = power.adapterWatts else { return "No charger" }
+            guard power.externalConnected, let watts = power.adapterWatts else { return String(localized: "No charger") }
             return String(format: "%.0f W", watts)
         }
     }
@@ -502,10 +502,10 @@ final class DeviceModel: ObservableObject {
     /// point is the most that can honestly be done with it.
     var batteryRuntimeSummary: String? {
         if isCharging, let minutes = power.minutesToFull, minutes > 0 {
-            return Self.duration(minutes) + " to 100%"
+            return String(localized: "\(Self.duration(minutes)) to 100%")
         }
         if !isCharging, let minutes = power.minutesToEmpty, minutes > 0 {
-            return Self.duration(minutes) + " left"
+            return String(localized: "\(Self.duration(minutes)) left")
         }
         return nil
     }
@@ -549,7 +549,9 @@ final class DeviceModel: ObservableObject {
 
     /// "5 h 4 min", or just the minutes below an hour.
     private static func duration(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
+        minutes < 60
+            ? String(localized: "\(minutes) min")
+            : String(localized: "\(minutes / 60) h \(minutes % 60) min")
     }
 
     /// The one live figure: what is coming from the wall while plugged in, and
@@ -802,8 +804,8 @@ final class DeviceModel: ObservableObject {
                     id: "notices.enabled",
                     category: .power,
                     symbol: "bell.badge.fill",
-                    title: "Notifications are on",
-                    detail: "This is what Wattson's notices will look like."
+                    title: String(localized: "Notifications are on"),
+                    detail: String(localized: "This is what Wattson's notices will look like.")
                 ))
             }
             completion(granted)
@@ -1092,7 +1094,7 @@ final class DeviceModel: ObservableObject {
     }
 
     private func matches(_ node: DeviceNode, _ needle: String) -> Bool {
-        [node.name, node.vendor ?? "", node.typeLabel ?? "", node.serial ?? ""]
+        [node.name, node.vendor ?? "", node.typeLabel ?? "", node.typeName ?? "", node.serial ?? ""]
             .contains { $0.lowercased().contains(needle) }
     }
 
@@ -1129,7 +1131,7 @@ final class DeviceModel: ObservableObject {
 
         var connection = Connection(
             id: port.id,
-            title: naming?.name ?? adapterName ?? port.name,
+            title: naming?.name ?? adapterName ?? port.localizedName,
             subtitle: "",
             symbol: naming?.symbolName ?? (isSource ? "powerplug.fill" : "cable.connector")
         )
@@ -1146,7 +1148,8 @@ final class DeviceModel: ObservableObject {
 
         if isSource {
             connection.liveWatts = power.inputWatts
-            connection.wattsNote = "in"
+            connection.wattsNote = String(localized: "watts.in", defaultValue: "in",
+                                          comment: "Under a wattage: power arriving")
             connection.profiles = power.profiles
             connection.negotiatedProfile = power.negotiatedProfile
             connection.additionalOffers = power.sourceCapabilities?.additionalOffers ?? []
@@ -1161,7 +1164,7 @@ final class DeviceModel: ObservableObject {
             }
         } else if let watts = port.outputWatts, watts > 0.05 {
             connection.liveWatts = watts
-            connection.wattsNote = "out"
+            connection.wattsNote = Self.outNote
         }
         connection.subtitle = subtitle(
             port: port, named: naming != nil || adapterName != nil, role: role
@@ -1173,12 +1176,16 @@ final class DeviceModel: ObservableObject {
         return connection
     }
 
+    private static var outNote: String {
+        String(localized: "watts.out", defaultValue: "out", comment: "Under a wattage: power leaving")
+    }
+
     private func connection(forOrphan device: DeviceNode) -> Connection {
         var connection = Connection(
             id: "device-\(device.id)",
             title: device.name,
-            subtitle: device.kind == .thunderbolt ? "Thunderbolt" : "USB",
-            detail: [device.typeLabel, device.linkSummary]
+            subtitle: device.kind == .thunderbolt ? L10n.hardware("Thunderbolt") : "USB",
+            detail: [device.typeName, device.linkSummary]
                 .compactMap { $0 }.joined(separator: " · ").nilIfEmpty,
             symbol: device.symbolName
         )
@@ -1187,7 +1194,7 @@ final class DeviceModel: ObservableObject {
         connection.extraDevices = device.children.flatMap { $0.flattenedRows() }
         if let watts = device.measuredWatts {
             connection.liveWatts = watts
-            connection.wattsNote = "out"
+            connection.wattsNote = Self.outNote
         }
         return connection
     }
@@ -1197,8 +1204,8 @@ final class DeviceModel: ObservableObject {
     private func subtitle(port: PortInfo, named: Bool, role: Connection.Role) -> String {
         var parts: [String] = []
         switch role {
-        case .source: parts.append("Charging this Mac")
-        case .sink: parts.append("Powered by this Mac")
+        case .source: parts.append(String(localized: "Charging this Mac"))
+        case .sink: parts.append(String(localized: "Powered by this Mac"))
         // The port's own account of what is on it, rather than a second way of
         // saying nothing is happening. A bare cable used to be described three
         // times over — "USB-C (front)" / "Nothing flowing" / "No data link" —
@@ -1206,7 +1213,7 @@ final class DeviceModel: ObservableObject {
         case .idle: parts.append(port.attachedHeadline)
         }
         // When anything else names the card, the port becomes supporting detail.
-        if named { parts.append(port.name) }
+        if named { parts.append(port.localizedName) }
         return parts.joined(separator: " · ")
     }
 
@@ -1224,22 +1231,22 @@ final class DeviceModel: ObservableObject {
             // pushing current without a PD contract tells them why it is 15 W.
             let described = power.adapterModelName == nil
                 && port.negotiated != nil && !port.hasPDContract
-                ? "Type-C source, no PD contract"
-                : power.adapterName
+                ? String(localized: "Type-C source, no PD contract")
+                : power.adapterName.map(L10n.hardware)
             // The name is only worth repeating here when something else took
             // the title — otherwise the line would say the adapter twice.
             return [
                 titledByAdapter ? nil : described,
                 // "Offering", never "max": the figure is what the charger offers
                 // through this cable, which the cable can lower.
-                power.adapterWatts.map { String(format: "offering %.0f W", $0) }
+                power.adapterWatts.map { String(format: String(localized: "offering %.0f W"), $0) }
             ].compactMap { $0 }.joined(separator: " · ").nilIfEmpty
         }
         if let naming {
             // Vendor rides along on the card's second line rather than living
             // only in the expanded rows — it is the fastest way to tell two
             // identically-named devices apart.
-            return [naming.typeLabel, naming.linkSummary, showVendors ? naming.vendor : nil]
+            return [naming.typeName, naming.linkSummary, showVendors ? naming.vendor : nil]
                 .compactMap { $0 }.joined(separator: " · ").nilIfEmpty
         }
         // Only when there is a link to describe. With nothing carrying data
@@ -1254,13 +1261,13 @@ final class DeviceModel: ObservableObject {
     private var adapterRows: [(label: String, value: String)] {
         var rows: [(label: String, value: String)] = []
         if let manufacturer = power.adapterManufacturer {
-            rows.append(("Made by", manufacturer))
+            rows.append((String(localized: "Made by"), manufacturer))
         }
         if let firmware = power.adapterFirmware {
-            rows.append(("Firmware", firmware))
+            rows.append((String(localized: "Firmware"), firmware))
         }
         if let serial = power.adapterSerial {
-            rows.append(("Serial", serial.middleTruncated(to: 28)))
+            rows.append((String(localized: "Serial"), serial.middleTruncated(to: 28)))
         }
         return rows
     }
@@ -1286,13 +1293,13 @@ final class DeviceModel: ObservableObject {
         // it is the ceiling that does not change when you swap the brick. The
         // port's own offer stands in only for machines missing from the table.
         if let ceiling = MacModel.maximumChargeWatts {
-            parts.append(String(format: "charges at up to %.0f W", ceiling))
+            parts.append(String(format: String(localized: "charges at up to %.0f W"), ceiling))
         } else if let charging = maximumCharging {
-            parts.append(String(format: "this charger offers %.0f W (%.0f V / %.2f A)",
+            parts.append(String(format: String(localized: "this charger offers %.0f W (%.0f V / %.2f A)"),
                                 charging.watts, charging.volts, charging.amps))
         }
         guard !parts.isEmpty else { return nil }
-        return "This Mac: " + parts.joined(separator: " · ")
+        return String(localized: "This Mac: \(parts.joined(separator: " · "))")
     }
 
     private func restartPowerTimer() {

@@ -105,8 +105,8 @@ struct MenuContentView: View {
             if model.power.health.needsService {
                 WarningRow(
                     symbol: "exclamationmark.triangle.fill",
-                    text: "Service recommended",
-                    detail: "The battery's own gauge has latched a fault."
+                    text: String(localized: "Service recommended"),
+                    detail: String(localized: "The battery's own gauge has latched a fault.")
                 )
             }
 
@@ -181,7 +181,7 @@ struct MenuContentView: View {
             // and the cause when there is one that can be named.
             if let cluster = model.throttle.headline {
                 Text(
-                    gigahertz(cluster.achievedMHz) + " of " + gigahertz(cluster.ceilingMHz)
+                    String(localized: "\(gigahertz(cluster.achievedMHz)) of \(gigahertz(cluster.ceilingMHz))")
                         + (model.throttleReason.map { " · " + $0.lowercasedFirst } ?? "")
                 )
                     .font(.system(size: 9))
@@ -263,8 +263,8 @@ struct MenuContentView: View {
             return
         }
         let alert = NSAlert()
-        alert.messageText = "Wattson needs permission to change Low Power Mode"
-        alert.informativeText = """
+        alert.messageText = String(localized: "Wattson needs permission to change Low Power Mode")
+        alert.informativeText = String(localized: """
         macOS only lets root change this setting, and there is no API for it — \
         pmset is the only way in.
 
@@ -273,10 +273,10 @@ struct MenuContentView: View {
         nothing else, and you can remove it in Settings at any time.
 
         \(model.lowPowerRule)
-        """
+        """)
         alert.alertStyle = .informational
-        alert.addButton(withTitle: "Set Up…")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Set Up…"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         model.setLowPower(on, installingIfNeeded: true)
     }
@@ -646,7 +646,7 @@ private struct AllocationLegend: View {
     }
 
     private func headroomText(_ headroom: Double) -> some View {
-        Text(String(format: "%.0f W headroom", headroom))
+        Text(String(format: String(localized: "%.0f W headroom"), headroom))
             .monospacedDigit()
             .foregroundStyle(.tertiary)
     }
@@ -676,7 +676,7 @@ private struct Sparkline: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(.tertiary)
                 Spacer()
-                Text(String(format: "peak %.1f W", peak))
+                Text(String(format: String(localized: "peak %.1f W"), peak))
                     .font(.system(size: 9))
                     .monospacedDigit()
                     .foregroundStyle(.tertiary)
@@ -740,8 +740,8 @@ private struct Sparkline: View {
     private var span: String {
         guard let first = samples.first?.at, let last = samples.last?.at else { return "—" }
         let seconds = Int(last.timeIntervalSince(first))
-        if seconds < 90 { return "\(max(seconds, 1))s" }
-        return "\(seconds / 60) min"
+        if seconds < 90 { return String(localized: "\(max(seconds, 1))s") }
+        return String(localized: "\(seconds / 60) min")
     }
 }
 
@@ -772,7 +772,7 @@ private struct ConnectionCard: View {
                 WarningRow(
                     symbol: "drop.triangle.fill",
                     text: liquid,
-                    detail: "Disconnect the cable and let the port dry."
+                    detail: String(localized: "Disconnect the cable and let the port dry.")
                 )
                 .padding(.top, 6)
             }
@@ -829,7 +829,7 @@ private struct ConnectionCard: View {
                     }
                     if !connection.additionalOffers.isEmpty {
                         DetailRow(
-                            label: "Also offers",
+                            label: String(localized: "Also offers"),
                             value: connection.additionalOffers.map(\.summary).joined(separator: "\n")
                         )
                         .monospacedDigit()
@@ -932,31 +932,33 @@ private struct ConnectionCard: View {
                 // Calling a Type-C current advertisement a "contract" would be
                 // the app agreeing that a handshake happened when none did.
                 rows.append(port.hasPDContract
-                    ? ("Contract", figures)
-                    : ("No contract", figures + " — Type-C current only, no PD handshake"))
+                    ? (String(localized: "Contract"), figures)
+                    : (String(localized: "No contract"),
+                       String(localized: "\(figures) — Type-C current only, no PD handshake")))
             }
             if port.isSourcing, let volts = port.outputVolts, let amps = port.outputAmps {
-                rows.append(("Measured", String(format: "%.2f V / %.3f A", volts, amps)))
+                rows.append((String(localized: "Measured"), String(format: "%.2f V / %.3f A", volts, amps)))
             }
             if showCable, port.describesCable {
                 // With no data link the card's own subtitle already says so.
                 if port.carriesData {
-                    rows.append(("Link now", port.activeSummary))
+                    rows.append((String(localized: "Link now"), port.activeSummary))
                 }
                 // What the link actually settled on, as against what the port
                 // is capable of. Already gated on an active CIO transport,
                 // because an idle port on this Mac reports a perfectly
                 // plausible 10 Gbps link with nothing attached at all.
                 if let achieved = port.thunderboltAchieved {
-                    rows.append(("Thunderbolt", achieved))
+                    rows.append((L10n.hardware("Thunderbolt"), achieved))
                 }
                 // "Cable max" claimed a ceiling that is only knowable when the
                 // cable's own chip is readable. Otherwise this is a floor: the
                 // fastest thing seen so far, which may be the device's limit.
-                rows.append((port.emarker?.usbSpeed != nil ? "Rated" : "Fastest seen",
+                rows.append((port.emarker?.usbSpeed != nil
+                                ? String(localized: "Rated") : String(localized: "Fastest seen"),
                              port.cableCapability))
-                rows.append(("Cable", port.cableWiringSummary))
-                rows.append(("Current", port.currentRating))
+                rows.append((String(localized: "Cable"), port.cableWiringSummary))
+                rows.append((String(localized: "Current"), port.currentRating))
                 // The far end's own account of itself, read at the SOP address.
                 // A dock or a charger answers here whether or not it enumerates
                 // as a USB device, and for some of them it is the only identity
@@ -964,7 +966,7 @@ private struct ConnectionCard: View {
                 if let partner = port.partner, partner.identifiesItself {
                     let described = [partner.vendorName, partner.productTypeDescription]
                         .compactMap { $0 }.joined(separator: " · ")
-                    if !described.isEmpty { rows.append(("Far end", described)) }
+                    if !described.isEmpty { rows.append((String(localized: "Far end"), described)) }
                 }
             }
 
@@ -975,10 +977,10 @@ private struct ConnectionCard: View {
             // last assignment it made.
             if port.describesCable, port.isConnected {
                 if let lanes = port.phy?.laneSummary {
-                    rows.append(("Lanes", lanes))
+                    rows.append((String(localized: "Lanes"), lanes))
                 }
                 if let display = port.displayLinkSummary {
-                    rows.append(("Display link", display))
+                    rows.append((String(localized: "Display link"), display))
                 }
             }
             // One way only. `displayCompression` is nil for every mode that
@@ -986,42 +988,42 @@ private struct ConnectionCard: View {
             // floor — exceeding it proves a mode cannot be carried
             // uncompressed, and coming in under it proves nothing at all.
             if let compression = port.displayCompression {
-                rows.append(("Compressed", compression))
+                rows.append((String(localized: "Compressed"), compression))
             }
             // Why a device can enumerate and then do nothing: macOS declined
             // it. Nothing else in the panel can account for that.
             if port.isRestricted {
-                rows.append(("Blocked", [port.restrictionState, port.restrictionProfile]
-                    .compactMap { $0 }.joined(separator: " · ")))
+                rows.append((String(localized: "Blocked"), [port.restrictionState, port.restrictionProfile]
+                    .compactMap { $0.map(L10n.hardware) }.joined(separator: " · ")))
             } else if let authorization = port.authorization, authorization != "Not Required" {
-                rows.append(("Accessory", authorization))
+                rows.append((String(localized: "Accessory"), L10n.hardware(authorization)))
             }
             // A separate axis from the row above: authentication is the
             // accessory proving what it is, authorisation is the policy
             // deciding whether to let it in. "Idle" is what everything that
             // never starts one reports, and says nothing worth a row.
             if let authentication = port.authentication, authentication != "Idle" {
-                rows.append(("Authentication", authentication))
+                rows.append((String(localized: "Authentication"), L10n.hardware(authentication)))
             }
             if port.isTunnelled {
-                rows.append(("Tunnelled", "Carried inside USB4"))
+                rows.append((String(localized: "Tunnelled"), String(localized: "Carried inside USB4")))
             }
             // Host is what a Mac always is; the other way round is the news.
             if let role = port.dataRole, role != "Host" {
-                rows.append(("Data role", role))
+                rows.append((String(localized: "Data role"), L10n.hardware(role)))
             }
             // Two readings taken from different places for different reasons,
             // disagreeing. Stated as a disagreement rather than resolved into
             // an answer, because there is no third opinion to break the tie.
             if port.occupancyDisagreement {
-                rows.append(("Occupancy", port.ccActive == true
-                    ? "The CC line says something is in the socket; the controller says nothing is"
-                    : "The controller says something is in the socket; the CC line says nothing is"))
+                rows.append((String(localized: "Occupancy"), port.ccActive == true
+                    ? String(localized: "The CC line says something is in the socket; the controller says nothing is")
+                    : String(localized: "The controller says something is in the socket; the CC line says nothing is")))
             }
             if let count = port.connectionCount {
-                rows.append(("Port use", count == 1
-                    ? "1 connection since new"
-                    : "\(count) connections since new"))
+                rows.append((String(localized: "Port use"), count == 1
+                    ? String(localized: "1 connection since new")
+                    : String(localized: "\(count) connections since new")))
             }
         }
 
@@ -1163,7 +1165,7 @@ private struct DeviceLine: View {
     }
 
     private var meta: String? {
-        [entry.node.typeLabel, entry.node.linkSummary, context.showVendors ? entry.node.vendor : nil]
+        [entry.node.typeName, entry.node.linkSummary, context.showVendors ? entry.node.vendor : nil]
             .compactMap { $0 }
             .joined(separator: " · ")
             .nilIfEmpty
@@ -1204,13 +1206,13 @@ private struct DeviceAttachments: View {
         let volumes = context.volumes(node)
         VStack(alignment: .leading, spacing: 7) {
             if !volumes.isEmpty {
-                InspectorBlock(title: "Volumes") {
+                InspectorBlock(title: String(localized: "Volumes")) {
                     ForEach(volumes) { volume in
                         VolumeRow(volume: volume, context: context)
                     }
                 }
             }
-            InspectorBlock(title: "History") {
+            InspectorBlock(title: String(localized: "History")) {
                 HistoryList(node: node, events: context.history(node))
             }
         }
@@ -1332,8 +1334,8 @@ private struct HistoryList: View {
     /// it is complete, or that it is about this device rather than this port.
     private var caveat: String {
         node.hasStableIdentity
-            ? "Recorded only while Wattson was running."
-            : "No serial reported, so this history follows the port, not the device."
+            ? String(localized: "Recorded only while Wattson was running.")
+            : String(localized: "No serial reported, so this history follows the port, not the device.")
     }
 }
 
@@ -1343,7 +1345,7 @@ private struct ProfileRow: View {
     let negotiated: Int?
 
     var body: some View {
-        DetailRow(label: "PD profiles", value: nil) {
+        DetailRow(label: String(localized: "PD profiles"), value: nil) {
             HStack(spacing: 0) {
                 ForEach(Array(profiles.enumerated()), id: \.element.id) { index, profile in
                     let isActive = profile.id == negotiated
@@ -1378,7 +1380,7 @@ private struct CableNotesRow: View {
     let notes: [String]
 
     var body: some View {
-        DetailRow(label: "Cable notes", value: nil) {
+        DetailRow(label: String(localized: "Cable notes"), value: nil) {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(notes, id: \.self) { note in
                     Text(note)
@@ -1468,7 +1470,7 @@ extension DetailRow where Content == EmptyView {
 
 private struct IconButton: View {
     let symbol: String
-    let help: String
+    let help: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
@@ -1518,7 +1520,7 @@ private struct BodyHeightKey: PreferenceKey {
 
 /// A row that highlights like a native menu item.
 private struct MenuButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var trailing: String? = nil
     let action: () -> Void
 

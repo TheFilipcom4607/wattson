@@ -117,8 +117,8 @@ struct ChargingHold: Hashable {
     /// is not filling. Nil when there is nothing defensible to say.
     func summary(externalConnected: Bool, isCharging: Bool) -> String? {
         guard externalConnected, !isCharging else { return nil }
-        if isInhibited { return "The charger is holding charge back." }
-        if isThermallyLimited { return "Charging is being limited by temperature." }
+        if isInhibited { return String(localized: "The charger is holding charge back.") }
+        if isThermallyLimited { return String(localized: "Charging is being limited by temperature.") }
         // A zero setpoint deliberately says nothing.
         //
         // It used to read "The charger has set its charge current to zero",
@@ -262,9 +262,9 @@ struct PowerSnapshot {
     var batteryState: String? {
         guard batteryWatts != nil, let flow = cellFlow else { return nil }
         switch flow {
-        case .resting: return externalConnected ? "holding" : "idle"
-        case .charging: return "charging"
-        case .draining: return "draining"
+        case .resting: return externalConnected ? String(localized: "holding") : String(localized: "idle")
+        case .charging: return String(localized: "charging")
+        case .draining: return String(localized: "draining")
         }
     }
 
@@ -288,13 +288,13 @@ struct PowerSnapshot {
             .init(id: "mac", label: "Mac", watts: max(load - accessories, 0))
         ]
         if accessories > 0.05 {
-            segments.append(.init(id: "accessories", label: "Accessories", watts: accessories))
+            segments.append(.init(id: "accessories", label: String(localized: "Accessories"), watts: accessories))
         }
         // Charge going into the cell is the third place the wall's power lands.
         // Only when the terminals say it is: held at a limit, the computed
         // flow alone put a battery segment in and out of the bar every second.
         if externalConnected, cellFlow == .charging, let battery = batteryWatts, battery > 0.05 {
-            segments.append(.init(id: "battery", label: "Battery", watts: battery))
+            segments.append(.init(id: "battery", label: String(localized: "Battery"), watts: battery))
         }
 
         let used = segments.reduce(0) { $0 + $1.watts }
