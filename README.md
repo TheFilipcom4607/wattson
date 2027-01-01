@@ -54,6 +54,7 @@ and the IORegistry.
 - **Every device on every port**, with what it is drawing, its link speed and serial,
   its volumes, and when it last came and went.
 - **About 16 MB** sitting in the menu bar.
+- **In English and Simplified Chinese (简体中文)**, following the language macOS is set to.
 
 ---
 
@@ -311,6 +312,9 @@ The binary lives inside the bundle:
 | `--health` | One line per hardware source saying whether it answered. Run it before and after a macOS update. |
 | `--selftest` | Replays recorded hardware captures through the readers and reports what broke. Touches no hardware. |
 | `--capture "name"` | Writes a raw hardware capture to the working directory and prints its path. |
+
+All of it is in English whatever language the app is in, so a script or a bug report
+reads the same from any Mac.
 
 `--capture` is the one to reach for when something unfamiliar is plugged in and
 you have thirty seconds. It records the unparsed sources — the whole IOKit
