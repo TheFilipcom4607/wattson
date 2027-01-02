@@ -313,9 +313,9 @@ struct PortInfo: Identifiable, Hashable {
     /// cable-only readings on it guard themselves: they require a product type
     /// of passive or active cable, which nothing answering here reports.
     var partner: CableEMarker?
-    /// How many times anything has ever been plugged into this port. Counted by
-    /// the port controller, so unlike Wattson's own log it survives reboots and
-    /// covers the whole life of the machine.
+    /// How many times anything has been plugged into this port since the Mac
+    /// started up. Counted by the port controller, so unlike Wattson's own log
+    /// it covers the time Wattson was not running, but a restart sets it back.
     var connectionCount: Int?
     /// Which end of the data link this Mac is. "Host" almost always.
     var dataRole: String?

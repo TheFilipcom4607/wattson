@@ -179,9 +179,8 @@
 "The CC line says something is in the socket; the controller says nothing is" = "CC 线显示端口已插入，而控制器显示未插入";
 "The controller says something is in the socket; the CC line says nothing is" = "控制器显示端口已插入，而 CC 线显示未插入";
 "Port use" = "端口使用";
-/* "Since startup" here, not "since new": the count starts again when the Mac does. */
-"1 connection since new" = "本次开机以来连接过 1 次";
-"%lld connections since new" = "本次开机以来连接过 %lld 次";
+"1 connection since startup" = "本次开机以来连接过 1 次";
+"%lld connections since startup" = "本次开机以来连接过 %lld 次";
 "Made by" = "制造商";
 "Firmware" = "固件";
 "Serial" = "序列号";
