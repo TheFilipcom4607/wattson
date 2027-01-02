@@ -30,3 +30,10 @@
 "Device" = "设备";
 "Host" = "主机";
 "Authentication Failed" = "身份验证失败";
+"Policy Authorized" = "已由策略授权";
+"User Authorized" = "已由用户授权";
+"Limited" = "受限";
+
+/* The choices for accessories in Privacy & Security, worded after System Settings. */
+"Ask for New Accessories" = "新配件时询问";
+"Allow Automatically When Unlocked" = "解锁后自动允许";
