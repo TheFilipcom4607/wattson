@@ -1022,8 +1022,8 @@ private struct ConnectionCard: View {
             }
             if let count = port.connectionCount {
                 rows.append((String(localized: "Port use"), count == 1
-                    ? String(localized: "1 connection since new")
-                    : String(localized: "\(count) connections since new")))
+                    ? String(localized: "1 connection since startup")
+                    : String(localized: "\(count) connections since startup")))
             }
         }
 
