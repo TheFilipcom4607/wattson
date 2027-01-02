@@ -15,6 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1d1d1f?style=flat-square" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-1d1d1f?style=flat-square&logo=apple&logoColor=white" alt="macOS 13 or later">
   <img src="https://img.shields.io/badge/Apple%20silicon-required-1d1d1f?style=flat-square" alt="Apple silicon required">
+  <img src="https://img.shields.io/badge/language-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-1d1d1f?style=flat-square" alt="In English and Simplified Chinese">
   <img src="https://img.shields.io/badge/idle-~16%20MB-1d1d1f?style=flat-square" alt="About 16 MB idle">
 </p>
 
